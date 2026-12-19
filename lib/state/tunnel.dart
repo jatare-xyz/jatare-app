@@ -1,0 +1,154 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../api/models.dart';
+import '../tunnel/jatare_tunnel.dart';
+import 'session.dart';
+import 'servers.dart';
+
+/// Обёртка над нативным туннелем.
+final tunnelProvider = Provider<JatareTunnel>((ref) => JatareTunnel());
+
+/// Состояние подключения и статистика.
+class TunnelStatus {
+  const TunnelStatus({
+    this.state = TunnelState.down,
+    this.stats = const TunnelStats(),
+    this.error,
+    this.activeConfig,
+  });
+
+  final TunnelState state;
+  final TunnelStats stats;
+  final String? error;
+  final VpnConfig? activeConfig;
+
+  bool get isUp => state == TunnelState.up;
+  bool get isBusy =>
+      state == TunnelState.connecting || state == TunnelState.disconnecting;
+
+  TunnelStatus copyWith({
+    TunnelState? state,
+    TunnelStats? stats,
+    String? error,
+    bool clearError = false,
+    VpnConfig? activeConfig,
+    bool clearConfig = false,
+  }) =>
+      TunnelStatus(
+        state: state ?? this.state,
+        stats: stats ?? this.stats,
+        error: clearError ? null : (error ?? this.error),
+        activeConfig: clearConfig ? null : (activeConfig ?? this.activeConfig),
+      );
+}
+
+/// Управляет жизненным циклом туннеля: подключение, отключение, статистика.
+class TunnelController extends Notifier<TunnelStatus> {
+  Timer? _statsTimer;
+
+  @override
+  TunnelStatus build() {
+    ref.onDispose(() => _statsTimer?.cancel());
+    return const TunnelStatus();
+  }
+
+  JatareTunnel get _tunnel => ref.read(tunnelProvider);
+
+  /// Подключается к выбранному серверу: получает конфиг и поднимает туннель.
+  Future<void> connect() async {
+    final api = ref.read(apiProvider);
+    if (api == null) {
+      state = state.copyWith(error: 'Нужно войти в аккаунт');
+      return;
+    }
+
+    state = state.copyWith(state: TunnelState.connecting, clearError: true);
+
+    final tunnel = _tunnel;
+    try {
+      final granted = await tunnel.requestPermission();
+      if (!granted) {
+        state = state.copyWith(
+          state: TunnelState.down,
+          error: 'Разрешение на VPN не выдано',
+        );
+        return;
+      }
+
+      final server = ref.read(selectedServerProvider);
+      final config = await api.issueConfig(serverId: server?.id);
+
+      if (!config.isComplete) {
+        state = state.copyWith(
+          state: TunnelState.down,
+          error: 'Конфиг неполный. Перевыпустите ключ.',
+        );
+        return;
+      }
+
+      await tunnel.connect(config, sessionName: config.server.displayName);
+      state = state.copyWith(
+        state: TunnelState.up,
+        activeConfig: config,
+      );
+      _startStats();
+    } catch (e) {
+      state = state.copyWith(
+        state: TunnelState.down,
+        error: _humanError(e),
+      );
+    }
+  }
+
+  /// Опускает туннель.
+  Future<void> disconnect() async {
+    state = state.copyWith(state: TunnelState.disconnecting);
+    _statsTimer?.cancel();
+    try {
+      await _tunnel.disconnect();
+    } finally {
+      state = const TunnelStatus(state: TunnelState.down);
+    }
+  }
+
+  /// Переключает подключение.
+  Future<void> toggle() async {
+    if (state.isUp) {
+      await disconnect();
+    } else {
+      await connect();
+    }
+  }
+
+  void _startStats() {
+    _statsTimer?.cancel();
+    _statsTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (state.state != TunnelState.up) return;
+      try {
+        final stats = await _tunnel.stats();
+        state = state.copyWith(stats: stats);
+      } catch (_) {
+        // Игнорируем разовые сбои опроса статистики.
+      }
+    });
+  }
+
+  String _humanError(Object e) {
+    final text = e.toString();
+    if (text.contains('no_subscription')) return 'Нужна активная подписка';
+    if (text.contains('server_full')) return 'На сервере нет свободных мест';
+    if (text.contains('no_servers')) return 'Нет доступных серверов';
+    if (text.contains('server_error')) return 'Сервер временно не отвечает';
+    if (text.contains('ApiException')) {
+      final match = RegExp(r'message: (.*)\)').firstMatch(text);
+      return match?.group(1) ?? 'Не удалось подключиться';
+    }
+    return 'Не удалось подключиться';
+  }
+}
+
+/// Провайдер состояния туннеля.
+final tunnelControllerProvider =
+    NotifierProvider<TunnelController, TunnelStatus>(TunnelController.new);

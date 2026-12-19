@@ -1,0 +1,187 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+
+/// Базовый адрес API. Продакшн-бэкенд Jatare.
+const String kApiBaseUrl = 'https://jatare.xyz/api/v1';
+
+/// Ошибка API с понятным для пользователя сообщением.
+class ApiException implements Exception {
+  ApiException(this.message, {this.statusCode, this.code});
+
+  final String message;
+  final int? statusCode;
+
+  /// Машиночитаемый код ошибки от бэкенда (`no_subscription`, `server_full`…).
+  final String? code;
+
+  @override
+  String toString() => 'ApiException($statusCode, $code): $message';
+}
+
+/// Тонкий клиент над REST API v1.
+///
+/// Токен устройства передаётся в `Authorization: Bearer`. Токен хранит и
+/// подставляет вызывающая сторона — клиент не знает, где он лежит.
+class JatareApi {
+  JatareApi({http.Client? httpClient, String baseUrl = kApiBaseUrl})
+      : _http = httpClient ?? http.Client(),
+        _baseUrl = baseUrl;
+
+  final http.Client _http;
+  final String _baseUrl;
+
+  /// Текущий токен устройства. `null` — не авторизован.
+  String? token;
+
+  Map<String, String> get _headers => {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (token != null && token!.isNotEmpty)
+          'Authorization': 'Bearer $token',
+      };
+
+  Uri _uri(String path, [Map<String, String>? query]) =>
+      Uri.parse('$_baseUrl$path').replace(queryParameters: query);
+
+  /// Разбирает тело ответа и бросает `ApiException` при ошибке.
+  Map<String, dynamic> _decode(http.Response response) {
+    final body = response.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return body;
+    }
+    throw ApiException(
+      body['detail'] as String? ?? 'Ошибка сервера (${response.statusCode})',
+      statusCode: response.statusCode,
+      code: body['code'] as String?,
+    );
+  }
+
+  Future<Map<String, dynamic>> _get(
+    String path, {
+    Map<String, String>? query,
+    bool authorized = true,
+  }) async {
+    final response = await _http.get(
+      _uri(path, query),
+      headers: authorized ? _headers : _publicHeaders,
+    );
+    return _decode(response);
+  }
+
+  Future<Map<String, dynamic>> _post(
+    String path, {
+    Object? body,
+    bool authorized = true,
+  }) async {
+    final response = await _http.post(
+      _uri(path),
+      headers: authorized ? _headers : _publicHeaders,
+      body: body == null ? null : jsonEncode(body),
+    );
+    return _decode(response);
+  }
+
+  Map<String, String> get _publicHeaders => const {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      };
+
+  // --- Вход через Telegram ---
+
+  /// Начинает вход: возвращает nonce и deep-link на бота.
+  Future<AuthStart> startTelegramAuth() async {
+    final json = await _post('/auth/telegram/start', authorized: false);
+    return AuthStart.fromJson(json);
+  }
+
+  /// Опрашивает статус входа по nonce.
+  Future<AuthStatusResult> telegramAuthStatus(String nonce) async {
+    try {
+      final json = await _get(
+        '/auth/telegram/status',
+        query: {'nonce': nonce},
+        authorized: false,
+      );
+      final status = json['status'] as String? ?? 'pending';
+      return AuthStatusResult(
+        status: switch (status) {
+          'confirmed' => AuthStatus.confirmed,
+          'expired' => AuthStatus.expired,
+          'unknown' => AuthStatus.unknown,
+          _ => AuthStatus.pending,
+        },
+        token: json['token'] as String?,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) {
+        return const AuthStatusResult(status: AuthStatus.unknown);
+      }
+      rethrow;
+    }
+  }
+
+  /// Отзывает текущий токен устройства.
+  Future<void> logout() async {
+    await _post('/auth/logout');
+  }
+
+  // --- Профиль ---
+
+  Future<Customer> me() async {
+    return Customer.fromJson(await _get('/me'));
+  }
+
+  Future<Subscription> subscription() async {
+    return Subscription.fromJson(await _get('/subscription'));
+  }
+
+  Future<List<Plan>> plans() async {
+    final json = await _get('/plans', authorized: false);
+    final list = json['plans'] as List<dynamic>? ?? const [];
+    return list
+        .map((e) => Plan.fromJson(e as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  // --- Серверы ---
+
+  Future<List<VpnServer>> servers() async {
+    final json = await _get('/servers');
+    final list = json['servers'] as List<dynamic>? ?? const [];
+    return list
+        .map((e) => VpnServer.fromJson(e as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  // --- Ключи ---
+
+  Future<List<VpnConfigSummary>> configs() async {
+    final json = await _get('/configs');
+    final list = json['configs'] as List<dynamic>? ?? const [];
+    return list
+        .map((e) => VpnConfigSummary.fromJson(e as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  /// Выдаёт или перевыпускает ключ на сервере.
+  Future<VpnConfig> issueConfig({int? serverId}) async {
+    final json = await _post(
+      '/configs',
+      body: {if (serverId != null) 'server_id': serverId},
+    );
+    return VpnConfig.fromJson(json);
+  }
+
+  /// Возвращает разобранный конфиг по идентификатору ключа.
+  Future<VpnConfig> config(int id) async {
+    return VpnConfig.fromJson(await _get('/configs/$id'));
+  }
+
+  void close() => _http.close();
+}

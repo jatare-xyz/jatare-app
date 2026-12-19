@@ -1,0 +1,368 @@
+/// Модели данных API `/api/v1/`.
+///
+/// Поля и имена совпадают с ответами Django (см. `api/views.py` в репозитории
+/// `jatare`). Разбор — терпимый: неизвестные поля игнорируются, отсутствующие
+/// получают безопасные значения по умолчанию.
+library;
+
+/// Профиль клиента (`GET /me`).
+class Customer {
+  const Customer({
+    required this.id,
+    this.firstName = '',
+    this.lastName = '',
+    this.fullName = '',
+    this.telegramId,
+    this.telegramUsername,
+    this.device,
+    this.registeredAt,
+    this.usedTrial = false,
+    this.hasActiveSubscription = false,
+    this.activeUntil,
+  });
+
+  final int id;
+  final String firstName;
+  final String lastName;
+  final String fullName;
+  final int? telegramId;
+  final String? telegramUsername;
+  final String? device;
+  final DateTime? registeredAt;
+  final bool usedTrial;
+  final bool hasActiveSubscription;
+  final DateTime? activeUntil;
+
+  factory Customer.fromJson(Map<String, dynamic> json) => Customer(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        firstName: json['first_name'] as String? ?? '',
+        lastName: json['last_name'] as String? ?? '',
+        fullName: json['full_name'] as String? ?? '',
+        telegramId: (json['telegram_id'] as num?)?.toInt(),
+        telegramUsername: json['telegram_username'] as String?,
+        device: json['device'] as String?,
+        registeredAt: _date(json['registered_at']),
+        usedTrial: json['used_trial'] as bool? ?? false,
+        hasActiveSubscription:
+            json['has_active_subscription'] as bool? ?? false,
+        activeUntil: _date(json['active_until']),
+      );
+
+  /// Отображаемое имя: полное, иначе имя, иначе имя пользователя в Telegram.
+  String get displayName {
+    if (fullName.trim().isNotEmpty) return fullName.trim();
+    final joined = '$firstName $lastName'.trim();
+    if (joined.isNotEmpty) return joined;
+    if ((telegramUsername ?? '').isNotEmpty) return '@$telegramUsername';
+    return 'Пользователь';
+  }
+}
+
+/// Подписка (`GET /subscription`).
+class Subscription {
+  const Subscription({
+    required this.isActive,
+    this.activeUntil,
+    this.isTrial = false,
+    this.usedTrial = false,
+  });
+
+  final bool isActive;
+  final DateTime? activeUntil;
+  final bool isTrial;
+  final bool usedTrial;
+
+  factory Subscription.fromJson(Map<String, dynamic> json) => Subscription(
+        isActive: json['is_active'] as bool? ?? false,
+        activeUntil: _date(json['active_until']),
+        isTrial: json['is_trial'] as bool? ?? false,
+        usedTrial: json['used_trial'] as bool? ?? false,
+      );
+}
+
+/// Тариф (`GET /plans`).
+class Plan {
+  const Plan({
+    required this.code,
+    required this.title,
+    required this.months,
+    required this.price,
+    required this.perMonth,
+  });
+
+  final String code;
+  final String title;
+  final int months;
+  final num price;
+  final num perMonth;
+
+  factory Plan.fromJson(Map<String, dynamic> json) => Plan(
+        code: json['code'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        months: (json['months'] as num?)?.toInt() ?? 0,
+        price: json['price'] as num? ?? 0,
+        perMonth: json['per_month'] as num? ?? 0,
+      );
+}
+
+/// Сервер (`GET /servers`).
+class VpnServer {
+  const VpnServer({
+    required this.id,
+    this.acontrolId,
+    this.name = '',
+    this.label = '',
+    this.flag = '',
+    this.country = '',
+    this.countryCode = '',
+    this.city = '',
+    this.location = '',
+    this.routeLabel = '',
+    this.isCascade = false,
+    this.isDefault = false,
+    this.isFull = false,
+    this.isOnline = true,
+    this.statusLabel = '',
+    this.statusNote = '',
+    this.isForRussia = false,
+  });
+
+  final int id;
+  final String? acontrolId;
+  final String name;
+  final String label;
+  final String flag;
+  final String country;
+  final String countryCode;
+  final String city;
+  final String location;
+  final String routeLabel;
+  final bool isCascade;
+  final bool isDefault;
+  final bool isFull;
+  final bool isOnline;
+  final String statusLabel;
+  final String statusNote;
+  final bool isForRussia;
+
+  factory VpnServer.fromJson(Map<String, dynamic> json) => VpnServer(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        acontrolId: json['acontrol_id'] as String?,
+        name: json['name'] as String? ?? '',
+        label: json['label'] as String? ?? '',
+        flag: json['flag'] as String? ?? '',
+        country: json['country'] as String? ?? '',
+        countryCode: json['country_code'] as String? ?? '',
+        city: json['city'] as String? ?? '',
+        location: json['location'] as String? ?? '',
+        routeLabel: json['route_label'] as String? ?? '',
+        isCascade: json['is_cascade'] as bool? ?? false,
+        isDefault: json['is_default'] as bool? ?? false,
+        isFull: json['is_full'] as bool? ?? false,
+        isOnline: json['is_online'] as bool? ?? true,
+        statusLabel: json['status_label'] as String? ?? '',
+        statusNote: json['status_note'] as String? ?? '',
+        isForRussia: json['is_for_russia'] as bool? ?? false,
+      );
+
+  /// Короткая подпись сервера: имя или страна+город.
+  String get title {
+    if (label.trim().isNotEmpty) return label.trim();
+    if (name.trim().isNotEmpty) return name.trim();
+    final parts = [country, city].where((s) => s.trim().isNotEmpty).toList();
+    return parts.isEmpty ? 'Сервер $id' : parts.join(', ');
+  }
+
+  bool get isAvailable => isOnline && !isFull;
+}
+
+/// Ключ клиента (`GET /configs`).
+class VpnConfigSummary {
+  const VpnConfigSummary({
+    required this.id,
+    required this.serverId,
+    required this.serverName,
+    required this.serverLabel,
+    required this.serverFlag,
+    this.createdAt,
+    this.hasConf = false,
+  });
+
+  final int id;
+  final int serverId;
+  final String serverName;
+  final String serverLabel;
+  final String serverFlag;
+  final DateTime? createdAt;
+  final bool hasConf;
+
+  factory VpnConfigSummary.fromJson(Map<String, dynamic> json) {
+    final server = json['server'] as Map<String, dynamic>? ?? const {};
+    return VpnConfigSummary(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      serverId: (json['server_id'] as num?)?.toInt() ?? 0,
+      serverName: server['name'] as String? ?? '',
+      serverLabel: server['label'] as String? ?? '',
+      serverFlag: server['flag'] as String? ?? '',
+      createdAt: _date(json['created_at']),
+      hasConf: json['has_conf'] as bool? ?? false,
+    );
+  }
+}
+
+/// Разобранный конфиг для туннеля (`POST /configs`, `GET /configs/{id}`).
+class VpnConfig {
+  const VpnConfig({
+    required this.id,
+    required this.server,
+    this.hasConf = false,
+    this.address = '',
+    this.dns = const [],
+    this.privateKey = '',
+    this.peerPublicKey = '',
+    this.presharedKey,
+    this.allowedIps = const [],
+    this.endpoint = '',
+    this.persistentKeepalive = '',
+    this.mtu,
+    this.awg = const {},
+    this.key,
+  });
+
+  final int id;
+  final ConfigServer server;
+  final bool hasConf;
+  final String address;
+  final List<String> dns;
+  final String privateKey;
+  final String peerPublicKey;
+  final String? presharedKey;
+  final List<String> allowedIps;
+  final String endpoint;
+  final String persistentKeepalive;
+  final int? mtu;
+
+  /// Параметры обфускации AmneziaWG 3.1 — как есть, строками.
+  final Map<String, String> awg;
+
+  /// Исходный ключ `vpn://` — для импорта в сторонние клиенты.
+  final String? key;
+
+  factory VpnConfig.fromJson(Map<String, dynamic> json) {
+    final serverJson = json['server'] as Map<String, dynamic>? ?? const {};
+    final awgRaw = json['awg'] as Map<String, dynamic>? ?? const {};
+    return VpnConfig(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      server: ConfigServer.fromJson(serverJson),
+      hasConf: json['has_conf'] as bool? ?? false,
+      address: json['address'] as String? ?? '',
+      dns: _stringList(json['dns']),
+      privateKey: json['private_key'] as String? ?? '',
+      peerPublicKey: json['peer_public_key'] as String? ?? '',
+      presharedKey: json['preshared_key'] as String?,
+      allowedIps: _stringList(json['allowed_ips']),
+      endpoint: json['endpoint'] as String? ?? '',
+      persistentKeepalive: json['persistent_keepalive']?.toString() ?? '',
+      mtu: (json['mtu'] as num?)?.toInt(),
+      awg: awgRaw.map((k, v) => MapEntry(k, v?.toString() ?? '')),
+      key: json['key'] as String?,
+    );
+  }
+
+  /// Готов ли конфиг к поднятию туннеля.
+  bool get isComplete =>
+      hasConf &&
+      address.isNotEmpty &&
+      privateKey.isNotEmpty &&
+      peerPublicKey.isNotEmpty &&
+      endpoint.isNotEmpty;
+}
+
+/// Сервер внутри разобранного конфига.
+class ConfigServer {
+  const ConfigServer({
+    required this.id,
+    this.name = '',
+    this.label = '',
+    this.configName = '',
+    this.country = '',
+    this.countryCode = '',
+    this.city = '',
+    this.flag = '',
+    this.isCascade = false,
+    this.routeLabel = '',
+  });
+
+  final int id;
+  final String name;
+  final String label;
+  final String configName;
+  final String country;
+  final String countryCode;
+  final String city;
+  final String flag;
+  final bool isCascade;
+  final String routeLabel;
+
+  factory ConfigServer.fromJson(Map<String, dynamic> json) => ConfigServer(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        name: json['name'] as String? ?? '',
+        label: json['label'] as String? ?? '',
+        configName: json['config_name'] as String? ?? '',
+        country: json['country'] as String? ?? '',
+        countryCode: json['country_code'] as String? ?? '',
+        city: json['city'] as String? ?? '',
+        flag: json['flag'] as String? ?? '',
+        isCascade: json['is_cascade'] as bool? ?? false,
+        routeLabel: json['route_label'] as String? ?? '',
+      );
+
+  /// Имя подключения в системе — как `server.config_name` на сайте.
+  String get displayName {
+    if (configName.trim().isNotEmpty) return configName.trim();
+    if (label.trim().isNotEmpty) return label.trim();
+    return name;
+  }
+}
+
+/// Ответ на старт входа через Telegram.
+class AuthStart {
+  const AuthStart({
+    required this.nonce,
+    required this.deepLink,
+    this.expiresAt,
+  });
+
+  final String nonce;
+  final String deepLink;
+  final DateTime? expiresAt;
+
+  factory AuthStart.fromJson(Map<String, dynamic> json) => AuthStart(
+        nonce: json['nonce'] as String? ?? '',
+        deepLink: json['deep_link'] as String? ?? '',
+        expiresAt: _date(json['expires_at']),
+      );
+}
+
+/// Статус входа.
+enum AuthStatus { pending, confirmed, expired, unknown }
+
+/// Результат опроса статуса входа.
+class AuthStatusResult {
+  const AuthStatusResult({required this.status, this.token});
+
+  final AuthStatus status;
+  final String? token;
+}
+
+DateTime? _date(Object? value) {
+  if (value is String && value.isNotEmpty) return DateTime.tryParse(value);
+  return null;
+}
+
+List<String> _stringList(Object? value) {
+  if (value is List) {
+    return value.map((e) => e.toString()).toList(growable: false);
+  }
+  return const [];
+}
