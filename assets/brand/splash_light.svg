@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">
+  <!-- Знак для сплэша, светлая тема: чернильное кольцо на бумажном фоне. -->
+  <g transform="translate(50 50) scale(.7) translate(-50 -50)">
+    <path fill="#17171C" d="M86.71 40.16A38 38 0 1 1 59.84 13.29L58.99 28.83A23 23 0 1 0 71.17 41.01Z"/>
+    <circle fill="#FF5A36" cx="76.16" cy="23.84" r="10"/>
+  </g>
+</svg>

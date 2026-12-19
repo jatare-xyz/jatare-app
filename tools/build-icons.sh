@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+#
+# Генерация растров иконок и сплэша из фирменных SVG.
+#
+# Исходники лежат в assets/brand/, результат — в android/app/src/main/res/.
+# Запускать после правок SVG или если иконки пропали (flutter create
+# перезаписывает ic_launcher.png своей стандартной иконкой).
+#
+# Требуется: rsvg-convert (пакет librsvg).
+#
+# Использование:
+#   tools/build-icons.sh
+#
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BRAND="$ROOT/assets/brand"
+RES="$ROOT/android/app/src/main/res"
+
+if ! command -v rsvg-convert >/dev/null 2>&1; then
+  echo "!! нужен rsvg-convert (librsvg). Установите: sudo pacman -S librsvg" >&2
+  exit 1
+fi
+
+# Плотности: суффикс каталога -> размер legacy-иконки -> размер adaptive-слоя.
+declare -A LEGACY=( [mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192 )
+declare -A ADAPTIVE=( [mdpi]=108 [hdpi]=162 [xhdpi]=216 [xxhdpi]=324 [xxxhdpi]=432 )
+
+render() {
+  # render <svg> <размер> <выходной файл>
+  rsvg-convert -w "$2" -h "$2" "$1" -o "$3"
+}
+
+echo "== иконки приложения =="
+for d in "${!LEGACY[@]}"; do
+  size="${LEGACY[$d]}"
+  fg="${ADAPTIVE[$d]}"
+  mkdir -p "$RES/mipmap-$d"
+  # Legacy-иконка (Android 7 и старее, а также резерв): знак на чернильном фоне.
+  render "$BRAND/app_icon.svg" "$size" "$RES/mipmap-$d/ic_launcher.png"
+  render "$BRAND/app_icon.svg" "$size" "$RES/mipmap-$d/ic_launcher_round.png"
+  # Слои adaptive-иконки (Android 8+).
+  render "$BRAND/app_icon_foreground.svg" "$fg" "$RES/mipmap-$d/ic_launcher_foreground.png"
+  render "$BRAND/app_icon_monochrome.svg" "$fg" "$RES/mipmap-$d/ic_launcher_monochrome.png"
+  echo "  mipmap-$d: ${size}px / ${fg}px"
+done
+
+# XML адаптивной иконки: фон задаётся цветом @color/ic_launcher_background.
+mkdir -p "$RES/mipmap-anydpi-v26"
+for name in ic_launcher ic_launcher_round; do
+  cat > "$RES/mipmap-anydpi-v26/$name.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
+</adaptive-icon>
+XML
+done
+echo "  mipmap-anydpi-v26: ic_launcher.xml, ic_launcher_round.xml"
+
+echo "== знак для сплэша =="
+mkdir -p "$RES/drawable" "$RES/drawable-night"
+render "$BRAND/splash_light.svg" 240 "$RES/drawable/splash_mark.png"
+render "$BRAND/splash_dark.svg" 240 "$RES/drawable-night/splash_mark.png"
+echo "  drawable/splash_mark.png, drawable-night/splash_mark.png"
+
+echo "== готово =="
