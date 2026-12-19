@@ -47,10 +47,22 @@ class TunnelStatus {
 /// Управляет жизненным циклом туннеля: подключение, отключение, статистика.
 class TunnelController extends Notifier<TunnelStatus> {
   Timer? _statsTimer;
+  StreamSubscription<TunnelState>? _stateSub;
 
   @override
   TunnelStatus build() {
-    ref.onDispose(() => _statsTimer?.cancel());
+    // Нативные события состояния: если систему опустила туннель (Always-on
+    // выключили, сервис остановили), UI должен узнать об этом.
+    _stateSub = ref.read(tunnelProvider).stateStream.listen((nativeState) {
+      if (nativeState == TunnelState.down && state.state != TunnelState.down) {
+        _statsTimer?.cancel();
+        state = const TunnelStatus(state: TunnelState.down);
+      }
+    });
+    ref.onDispose(() {
+      _statsTimer?.cancel();
+      _stateSub?.cancel();
+    });
     return const TunnelStatus();
   }
 
