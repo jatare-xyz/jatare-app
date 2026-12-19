@@ -35,7 +35,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
   String? _nonce;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     _api.close();
     super.dispose();
