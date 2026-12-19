@@ -92,6 +92,7 @@ class TunnelPlugin :
                 result.success(null)
             }
             "getState" -> result.success(TunnelManager.state.wire)
+            "getSessionName" -> result.success(TunnelManager.sessionName)
             "getStats" -> result.success(statsMap())
             else -> result.notImplemented()
         }

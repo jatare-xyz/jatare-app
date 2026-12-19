@@ -108,6 +108,10 @@ class JatareTunnel {
     return _stateFromName(name);
   }
 
+  /// Имя активной сессии туннеля. `null`, если туннель опущен.
+  Future<String?> sessionName() =>
+      _method.invokeMethod<String>('getSessionName');
+
   /// Текущая статистика.
   Future<TunnelStats> stats() async {
     final map = await _method.invokeMethod<Map<Object?, Object?>>('getStats');

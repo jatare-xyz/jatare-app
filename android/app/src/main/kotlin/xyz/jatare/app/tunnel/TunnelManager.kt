@@ -70,12 +70,24 @@ object TunnelManager {
     var lastError: String? = null
         private set
 
+    /**
+     * Параметры активного туннеля. Живут вместе с процессом: если приложение
+     * выгрузили из памяти, а туннель остался поднятым, отсюда можно восстановить
+     * имя сессии для UI.
+     */
+    @Volatile
+    private var currentParams: TunnelParams? = null
+
     @Volatile
     private var listener: StateListener? = null
 
     fun setListener(listener: StateListener?) {
         this.listener = listener
     }
+
+    /** Имя активной сессии (`null`, если туннель опущен). */
+    val sessionName: String?
+        get() = currentParams?.sessionName
 
     private fun publish(newState: TunnelState, error: String? = null) {
         state = newState
@@ -88,6 +100,7 @@ object TunnelManager {
     fun connect(context: Context, params: TunnelParams) {
         if (state == TunnelState.UP || state == TunnelState.CONNECTING) return
         publish(TunnelState.CONNECTING)
+        currentParams = params
 
         try {
             AwgBackend.load(context)
@@ -177,6 +190,7 @@ object TunnelManager {
     private fun teardown() {
         scheduler?.shutdownNow()
         scheduler = null
+        currentParams = null
 
         if (handle >= 0) {
             try {

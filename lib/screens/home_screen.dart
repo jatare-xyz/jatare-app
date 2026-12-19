@@ -128,8 +128,7 @@ class _ConnectPanel extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            tunnel.activeConfig?.server.displayName ??
-                'Выберите сервер и подключитесь',
+            tunnel.serverLabel ?? 'Выберите сервер и подключитесь',
             style: TextStyle(color: p.muted, fontSize: 14),
             textAlign: TextAlign.center,
           ),

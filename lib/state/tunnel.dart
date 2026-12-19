@@ -17,6 +17,7 @@ class TunnelStatus {
     this.stats = const TunnelStats(),
     this.error,
     this.activeConfig,
+    this.sessionName,
   });
 
   final TunnelState state;
@@ -24,9 +25,16 @@ class TunnelStatus {
   final String? error;
   final VpnConfig? activeConfig;
 
+  /// Имя активной сессии. Может быть известно и без полного конфига — например,
+  /// когда приложение перезапустили, а туннель остался поднятым системой.
+  final String? sessionName;
+
   bool get isUp => state == TunnelState.up;
   bool get isBusy =>
       state == TunnelState.connecting || state == TunnelState.disconnecting;
+
+  /// Подпись сервера под кнопкой: полный конфиг, иначе имя сессии.
+  String? get serverLabel => activeConfig?.server.displayName ?? sessionName;
 
   TunnelStatus copyWith({
     TunnelState? state,
@@ -35,12 +43,17 @@ class TunnelStatus {
     bool clearError = false,
     VpnConfig? activeConfig,
     bool clearConfig = false,
+    String? sessionName,
+    bool clearSessionName = false,
   }) =>
       TunnelStatus(
         state: state ?? this.state,
         stats: stats ?? this.stats,
         error: clearError ? null : (error ?? this.error),
         activeConfig: clearConfig ? null : (activeConfig ?? this.activeConfig),
+        sessionName: clearSessionName
+            ? null
+            : (sessionName ?? this.sessionName),
       );
 }
 
@@ -52,18 +65,59 @@ class TunnelController extends Notifier<TunnelStatus> {
   @override
   TunnelStatus build() {
     // Нативные события состояния: если систему опустила туннель (Always-on
-    // выключили, сервис остановили), UI должен узнать об этом.
+    // выключили, сервис остановили), UI должен узнать об этом. А если туннель
+    // поднят — узнаём, что подключение живо.
     _stateSub = ref.read(tunnelProvider).stateStream.listen((nativeState) {
-      if (nativeState == TunnelState.down && state.state != TunnelState.down) {
-        _statsTimer?.cancel();
-        state = const TunnelStatus(state: TunnelState.down);
-      }
+      _onNativeState(nativeState);
     });
     ref.onDispose(() {
       _statsTimer?.cancel();
       _stateSub?.cancel();
     });
+    // Приложение могло быть выгружено из памяти, пока туннель оставался
+    // поднятым. Сверяемся с нативным слоем, чтобы не показывать «Не подключено»
+    // при работающем соединении.
+    unawaited(_restoreFromNative());
     return const TunnelStatus();
+  }
+
+  /// Синхронизирует состояние с нативным слоем при старте контроллера.
+  Future<void> _restoreFromNative() async {
+    final tunnel = _tunnel;
+    try {
+      final nativeState = await tunnel.currentState();
+      if (nativeState == TunnelState.up) {
+        final name = await tunnel.sessionName();
+        final stats = await tunnel.stats();
+        state = state.copyWith(
+          state: TunnelState.up,
+          stats: stats,
+          sessionName: name,
+        );
+        _startStats();
+      } else if (nativeState == TunnelState.down &&
+          state.state != TunnelState.down) {
+        state = const TunnelStatus(state: TunnelState.down);
+      }
+    } catch (_) {
+      // Нативная сторона недоступна (не Android) — оставляем состояние down.
+    }
+  }
+
+  /// Реакция на событие состояния из нативного слоя.
+  void _onNativeState(TunnelState nativeState) {
+    if (nativeState == TunnelState.down) {
+      if (state.state != TunnelState.down) {
+        _statsTimer?.cancel();
+        state = const TunnelStatus(state: TunnelState.down);
+      }
+      return;
+    }
+    if (nativeState == TunnelState.up && !state.isUp) {
+      // Туннель поднят нативно, но UI об этом не знал (например, после
+      // перезапуска приложения). Восстанавливаем состояние и статистику.
+      unawaited(_restoreFromNative());
+    }
   }
 
   JatareTunnel get _tunnel => ref.read(tunnelProvider);
@@ -104,6 +158,7 @@ class TunnelController extends Notifier<TunnelStatus> {
       state = state.copyWith(
         state: TunnelState.up,
         activeConfig: config,
+        sessionName: config.server.displayName,
       );
       _startStats();
     } catch (e) {
