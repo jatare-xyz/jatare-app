@@ -1,0 +1,114 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jatare_app/api/models.dart';
+
+void main() {
+  group('VpnConfig.fromJson', () {
+    test('разбирает ответ бэкенда', () {
+      final config = VpnConfig.fromJson({
+        'id': 7,
+        'server': {
+          'id': 3,
+          'name': 'DE1',
+          'label': 'Германия',
+          'config_name': 'Jatare DE1',
+          'country': 'Германия',
+          'country_code': 'DE',
+          'city': 'Франкфурт',
+          'flag': '🇩🇪',
+          'is_cascade': false,
+          'route_label': 'Напрямую',
+        },
+        'has_conf': true,
+        'address': '10.8.3.3/32',
+        'dns': ['1.1.1.1', '1.0.0.1'],
+        'private_key': 'priv',
+        'peer_public_key': 'pub',
+        'preshared_key': 'psk',
+        'allowed_ips': ['0.0.0.0/0', '::/0'],
+        'endpoint': 'de1.srv.jatare.xyz:47300',
+        'persistent_keepalive': '25',
+        'awg': {'Jc': '4', 'H1': '100-200'},
+        'key': 'vpn://...',
+      });
+
+      expect(config.id, 7);
+      expect(config.server.displayName, 'Jatare DE1');
+      expect(config.dns, ['1.1.1.1', '1.0.0.1']);
+      expect(config.allowedIps.length, 2);
+      expect(config.awg['Jc'], '4');
+      expect(config.isComplete, isTrue);
+    });
+
+    test('терпим к отсутствующим полям', () {
+      final config = VpnConfig.fromJson({'id': 1});
+      expect(config.id, 1);
+      expect(config.dns, isEmpty);
+      expect(config.awg, isEmpty);
+      expect(config.isComplete, isFalse);
+    });
+  });
+
+  group('Customer', () {
+    test('displayName предпочитает полное имя', () {
+      const customer = Customer(
+        id: 1,
+        firstName: 'Иван',
+        lastName: 'Петров',
+        fullName: 'Иван Петров',
+        telegramUsername: 'ivan',
+      );
+      expect(customer.displayName, 'Иван Петров');
+    });
+
+    test('displayName падает на имя пользователя Telegram', () {
+      const customer = Customer(id: 1, telegramUsername: 'ivan');
+      expect(customer.displayName, '@ivan');
+    });
+
+    test('разбирает даты и флаги', () {
+      final customer = Customer.fromJson({
+        'id': 5,
+        'full_name': 'Тест',
+        'telegram_id': 123,
+        'used_trial': true,
+        'has_active_subscription': true,
+        'active_until': '2026-12-31T23:59:59+00:00',
+      });
+      expect(customer.telegramId, 123);
+      expect(customer.usedTrial, isTrue);
+      expect(customer.hasActiveSubscription, isTrue);
+      expect(customer.activeUntil, isNotNull);
+    });
+  });
+
+  group('Subscription', () {
+    test('разбирает поля', () {
+      final sub = Subscription.fromJson({
+        'is_active': true,
+        'active_until': '2026-01-01T00:00:00Z',
+        'is_trial': true,
+        'used_trial': true,
+      });
+      expect(sub.isActive, isTrue);
+      expect(sub.isTrial, isTrue);
+      expect(sub.usedTrial, isTrue);
+    });
+  });
+
+  group('VpnServer', () {
+    test('разбирает флаг и каскад', () {
+      final server = VpnServer.fromJson({
+        'id': 2,
+        'name': 'RU2',
+        'label': 'Россия',
+        'flag': '🇷🇺',
+        'is_cascade': true,
+        'is_online': true,
+        'is_full': false,
+      });
+      expect(server.flag, '🇷🇺');
+      expect(server.isCascade, isTrue);
+      expect(server.isAvailable, isTrue);
+    });
+  });
+}
