@@ -23,6 +23,8 @@
 /// Булевы `on`/`off` ядро не понимает (`strconv.ParseBool`): переводим в 1/0.
 library;
 
+import 'dart:convert';
+
 import '../api/models.dart';
 
 /// Соответствие ключей AWG из конфига API и UAPI ядра.
@@ -68,23 +70,64 @@ String uapiBool(String value) {
   }
 }
 
+/// Переводит ключ из base64 (как в `.conf` и в ответе API) в hex.
+///
+/// Ядро `amneziawg-go` через UAPI принимает ключи в hex: `device/uapi.go`
+/// разбирает `private_key`, `public_key`, `preshared_key` и
+/// `header_protection_key` как hex-строку. Если передать base64 как есть,
+/// ядро отвергнет конфиг.
+String? base64KeyToHex(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return null;
+  try {
+    final bytes = base64.decode(trimmed);
+    final hex = StringBuffer();
+    for (final b in bytes) {
+      hex.write(b.toRadixString(16).padLeft(2, '0'));
+    }
+    return hex.toString();
+  } catch (_) {
+    // Уже hex или неизвестный формат — отдаём как есть.
+    return trimmed;
+  }
+}
+
 /// Собирает UAPI-строку для `amneziawg-go` из разобранного конфига.
 ///
 /// Пустые значения AWG пропускаются: ядро подставит свои значения по умолчанию.
-String buildAwgUserspaceConfig(VpnConfig config) {
+/// [endpointOverride] — уже разрешённый адрес узла: ядро принимает в `endpoint`
+/// только IP, а в конфиге лежит имя хоста (см. `resolveEndpoint`).
+String buildAwgUserspaceConfig(
+  VpnConfig config, {
+  String? endpointOverride,
+}) {
   final sb = StringBuffer();
 
-  sb.writeln('private_key=${config.privateKey}');
+  // Ключи конфига — base64, ядро ждёт hex.
+  final privateKey = base64KeyToHex(config.privateKey);
+  if (privateKey != null) {
+    sb.writeln('private_key=$privateKey');
+  }
 
   for (final entry in _awgKeyMap.entries) {
     final value = config.awg[entry.key];
     if (value == null || value.trim().isEmpty) continue;
-    final isBool = entry.key == 'RandomTrailers' || entry.key == 'DisableCookies';
+    final isBool =
+        entry.key == 'RandomTrailers' || entry.key == 'DisableCookies';
+    if (entry.key == 'HeaderProtectionKey') {
+      final hex = base64KeyToHex(value);
+      if (hex != null) sb.writeln('${entry.value}=$hex');
+      continue;
+    }
     sb.writeln('${entry.value}=${isBool ? uapiBool(value) : value.trim()}');
   }
 
   sb.writeln('replace_peers=true');
-  sb.writeln('public_key=${config.peerPublicKey}');
+
+  final publicKey = base64KeyToHex(config.peerPublicKey);
+  if (publicKey != null) {
+    sb.writeln('public_key=$publicKey');
+  }
 
   for (final ip in config.allowedIps) {
     if (ip.trim().isEmpty) continue;
@@ -92,7 +135,7 @@ String buildAwgUserspaceConfig(VpnConfig config) {
   }
 
   if (config.endpoint.trim().isNotEmpty) {
-    sb.writeln('endpoint=${config.endpoint.trim()}');
+    sb.writeln('endpoint=${endpointOverride ?? config.endpoint.trim()}');
   }
 
   final keepalive = config.persistentKeepalive.trim();
@@ -100,8 +143,8 @@ String buildAwgUserspaceConfig(VpnConfig config) {
     sb.writeln('persistent_keepalive_interval=$keepalive');
   }
 
-  final psk = config.presharedKey?.trim() ?? '';
-  if (psk.isNotEmpty) {
+  final psk = base64KeyToHex(config.presharedKey ?? '');
+  if (psk != null) {
     sb.writeln('preshared_key=$psk');
   }
 

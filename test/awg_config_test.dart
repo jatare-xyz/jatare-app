@@ -3,6 +3,26 @@ import 'package:jatare_app/api/models.dart';
 import 'package:jatare_app/tunnel/awg_config.dart';
 
 void main() {
+  group('base64KeyToHex', () {
+    test('переводит base64-ключ в hex', () {
+      // 32 нулевых байта: base64 → 64 нуля в hex.
+      const b64 = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+      expect(base64KeyToHex(b64), '0' * 64);
+    });
+
+    test('переводит реальный ключ в hex длиной 64', () {
+      const b64 = 'CBQX2PhyfVPr/ZnKubOdP0C/Pu8BuW6pc3ZMQjYkCWY=';
+      final hex = base64KeyToHex(b64)!;
+      expect(hex.length, 64);
+      expect(RegExp(r'^[0-9a-f]+$').hasMatch(hex), isTrue);
+    });
+
+    test('пустое значение даёт null', () {
+      expect(base64KeyToHex(''), isNull);
+      expect(base64KeyToHex('   '), isNull);
+    });
+  });
+
   group('buildAwgUserspaceConfig', () {
     test('переводит параметры AWG в UAPI и on/off в 1/0', () {
       const config = VpnConfig(
@@ -11,9 +31,10 @@ void main() {
         hasConf: true,
         address: '10.8.3.3/32',
         dns: ['1.1.1.1'],
-        privateKey: 'PRIV',
-        peerPublicKey: 'PUB',
-        presharedKey: 'PSK',
+        // Ключи в конфиге — base64, ядро ждёт hex.
+        privateKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        peerPublicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        presharedKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
         allowedIps: ['0.0.0.0/0', '::/0'],
         endpoint: 'ru2.srv.jatare.xyz:47300',
         persistentKeepalive: '25',
@@ -24,7 +45,7 @@ void main() {
           'S1': '12',
           'H1': '349391703-982235062',
           'I1': '<r 2><b 0x...>',
-          'HeaderProtectionKey': 'abcd',
+          'HeaderProtectionKey': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
           'ContentPaddingAddition': '8-24',
           'RandomTrailers': 'on',
           'DisableCookies': 'on',
@@ -33,30 +54,32 @@ void main() {
 
       final uapi = buildAwgUserspaceConfig(config);
 
-      expect(uapi, contains('private_key=PRIV'));
+      // Ключи должны быть в hex (64 нуля), а не в base64.
+      expect(uapi, contains('private_key=${'0' * 64}'));
+      expect(uapi, contains('public_key=${'0' * 64}'));
+      expect(uapi, contains('preshared_key=${'0' * 64}'));
+      expect(uapi, contains('header_protection_key=${'0' * 64}'));
+      expect(uapi, isNot(contains('AAAA')));
       expect(uapi, contains('jc=4'));
       expect(uapi, contains('jmin=10'));
       expect(uapi, contains('h1=349391703-982235062'));
       expect(uapi, contains('i1=<r 2><b 0x...>'));
-      expect(uapi, contains('header_protection_key=abcd'));
       expect(uapi, contains('content_padding_addition=8-24'));
       // on/off ядро не понимает — должно стать 1/0.
       expect(uapi, contains('random_trailers=1'));
       expect(uapi, contains('disable_cookies=1'));
       expect(uapi, contains('replace_peers=true'));
-      expect(uapi, contains('public_key=PUB'));
       expect(uapi, contains('allowed_ip=0.0.0.0/0'));
       expect(uapi, contains('endpoint=ru2.srv.jatare.xyz:47300'));
       expect(uapi, contains('persistent_keepalive_interval=25'));
-      expect(uapi, contains('preshared_key=PSK'));
     });
 
     test('пропускает пустые параметры обфускации', () {
       const config = VpnConfig(
         id: 1,
         server: ConfigServer(id: 1),
-        privateKey: 'PRIV',
-        peerPublicKey: 'PUB',
+        privateKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        peerPublicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
         endpoint: 'host:1',
         awg: {'Jc': '', 'Jmin': '10'},
       );
