@@ -66,8 +66,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
       final start = await _api.startTelegramAuth();
       _nonce = start.nonce;
 
-      final uri = Uri.parse(start.deepLink);
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final opened = await _openTelegram(start.deepLink);
       if (!opened && mounted) {
         setState(() {
           _phase = _Phase.error;
@@ -121,6 +120,38 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
     } catch (_) {
       // Разовый сетевой сбой при опросе — не сдаёмся, пробуем снова.
     }
+  }
+
+  /// Открывает Telegram на диалог с ботом.
+  ///
+  /// Ссылку вида `https://t.me/<бот>?start=<параметр>` конвертируем в схему
+  /// `tg://resolve?domain=<бот>&start=<параметр>`: на части устройств (например,
+  /// MIUI) http-ссылки `t.me` открываются браузером, а не приложением
+  /// Telegram. Если Telegram не установлен — пробуем исходную ссылку.
+  Future<bool> _openTelegram(String deepLink) async {
+    final https = Uri.parse(deepLink);
+    final botName = https.pathSegments.isNotEmpty
+        ? https.pathSegments.first
+        : 'jatare_bot';
+    final start = https.queryParameters['start'];
+
+    final tgUri = Uri(
+      scheme: 'tg',
+      host: 'resolve',
+      queryParameters: {
+        'domain': botName,
+        if (start != null) 'start': start,
+      },
+    );
+
+    try {
+      if (await launchUrl(tgUri, mode: LaunchMode.externalApplication)) {
+        return true;
+      }
+    } catch (_) {
+      // Telegram по схеме tg:// не открылся — пробуем https ниже.
+    }
+    return launchUrl(https, mode: LaunchMode.externalApplication);
   }
 
   void _fail(String message) {
