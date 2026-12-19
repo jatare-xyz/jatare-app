@@ -69,6 +69,19 @@ flutter build apk --release --target-platform android-arm64,android-x64
 Готовый APK — в `build/app/outputs/flutter-apk/`. Для сборки без Go-тулчейна
 готовые `libwg-go.so` уже лежат в `jniLibs/` — коммитятся вместе с кодом.
 
+### Иконки и сплэш
+
+Иконка приложения и знак для сплэша генерируются из фирменных SVG:
+
+```bash
+tools/build-icons.sh   # требуется rsvg-convert
+```
+
+Исходники — `assets/brand/*.svg`, результат — `android/app/src/main/res/`.
+Скрипт собирает legacy-растры, adaptive-иконку (Android 8+) и монохромный
+слой для тематических значков (Android 13+). Если иконка «пропала» — скорее
+всего `flutter create` перезаписал `ic_launcher.png`; прогоните скрипт.
+
 ## Структура
 
 ```
@@ -80,9 +93,12 @@ lib/
   theme/       фирменный стиль, логотип
   tunnel/      Dart-мост к нативному туннелю, сборка UAPI-конфига
   widgets/     переиспользуемые элементы (кнопки, карточки, метки)
+assets/
+  brand/       исходные SVG знака, иконок и сплэша
+  fonts/       шрифты Inter и Inter Display
 android/       нативный слой Android (Kotlin) и Gradle-проект
 native/        исходники ядра amneziawg-go и JNI-прослойка
-tools/         сборка нативной библиотеки
+tools/         сборка нативной библиотеки и иконок
 ```
 
 ## Лицензии стороннего кода
