@@ -11,7 +11,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import android.util.Log
 import java.net.InetAddress
@@ -63,7 +62,6 @@ object TunnelManager {
     private const val TAG = "Jatare/Tunnel"
 
     private var handle = -1
-    private var tunFd: ParcelFileDescriptor? = null
     private var scheduler: ScheduledExecutorService? = null
 
     @Volatile
@@ -139,11 +137,16 @@ object TunnelManager {
 
             val tun = builder.establish()
                 ?: throw TunnelException("tun_creation_error")
-            tunFd = tun
+
+            // detachFd отдаёт владение дескриптором ядру: оно закроет его при
+            // awgTurnOff. Сам ParcelFileDescriptor после этого закрываем —
+            // на OS-дескриптор это уже не влияет.
+            val rawFd = tun.detachFd()
+            tun.close()
 
             // Имя интерфейса нужно ядру для логирования и сокета UAPI; реальное
             // имя TUN ядро определяет по дескриптору.
-            val newHandle = AwgBackend.awgTurnOn("jatare0", tun.detachFd(), params.config)
+            val newHandle = AwgBackend.awgTurnOn("jatare0", rawFd, params.config)
             if (newHandle < 0) {
                 throw TunnelException("go_activation_error")
             }
@@ -185,13 +188,6 @@ object TunnelManager {
             }
             handle = -1
         }
-
-        try {
-            tunFd?.close()
-        } catch (e: Exception) {
-            Log.w(TAG, "Ошибка закрытия TUN", e)
-        }
-        tunFd = null
 
         TunnelService.instance?.stopSelf()
     }
