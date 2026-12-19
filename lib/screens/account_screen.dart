@@ -1,0 +1,243 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../state/servers.dart';
+import '../state/session.dart';
+import '../theme/jatare_theme.dart';
+import '../widgets/jatare_widgets.dart';
+
+/// Экран аккаунта: профиль, подписка, тарифы, выход.
+class AccountScreen extends ConsumerWidget {
+  const AccountScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = JatarePalette.of(context);
+    final session = ref.watch(sessionProvider).value;
+    final customer = session is SessionSignedIn ? session.customer : null;
+    final subscription = ref.watch(subscriptionProvider);
+    final plans = ref.watch(plansProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Аккаунт')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        children: [
+          JatareCard(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.tint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.person_rounded,
+                    color: p.onTint,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        customer?.displayName ?? '—',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 17,
+                        ),
+                      ),
+                      if ((customer?.telegramUsername ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          '@${customer!.telegramUsername}',
+                          style: TextStyle(color: p.muted, fontSize: 13.5),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text('Подписка', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          subscription.when(
+            loading: () => const JatareCard(
+              child: SizedBox(height: 56, child: JatareLoader()),
+            ),
+            error: (e, _) => JatareCard(
+              child: Text(
+                'Не удалось загрузить подписку',
+                style: TextStyle(color: p.muted),
+              ),
+            ),
+            data: (sub) => JatareCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      StatusDot(
+                        color: sub.isActive
+                            ? JatareColors.online
+                            : JatareColors.offline,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        sub.isActive ? 'Активна' : 'Не активна',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15.5,
+                        ),
+                      ),
+                      if (sub.isTrial) ...[
+                        const SizedBox(width: 8),
+                        const JatareTag(label: 'Пробный период'),
+                      ],
+                    ],
+                  ),
+                  if (sub.activeUntil != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Действует до ${_formatDate(sub.activeUntil!)}',
+                      style: TextStyle(color: p.muted, fontSize: 13.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text('Тарифы', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          plans.when(
+            loading: () => const JatareCard(
+              child: SizedBox(height: 56, child: JatareLoader()),
+            ),
+            error: (e, _) => const SizedBox.shrink(),
+            data: (list) => Column(
+              children: [
+                for (final plan in list) ...[
+                  JatareCard(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                plan.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15.5,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${plan.months} мес.',
+                                style: TextStyle(
+                                  color: p.muted,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              '${plan.price} ₽',
+                              style: const TextStyle(
+                                fontFamily: 'InterDisplay',
+                                fontWeight: FontWeight.w700,
+                                fontSize: 18,
+                              ),
+                            ),
+                            Text(
+                              '${plan.perMonth} ₽/мес',
+                              style: TextStyle(
+                                color: p.muted,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: JatareButton(
+                    label: 'Продлить на сайте',
+                    icon: Icons.open_in_new_rounded,
+                    variant: JatareButtonVariant.secondary,
+                    onPressed: () => launchUrl(
+                      Uri.parse('https://jatare.xyz/'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          JatareButton(
+            label: 'Выйти',
+            variant: JatareButtonVariant.secondary,
+            onPressed: () => _confirmSignOut(context, ref),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    const months = [
+      'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+      'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+    ];
+    final local = date.toLocal();
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
+  }
+
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Выйти из аккаунта?'),
+        content: const Text(
+          'Ключ на этом устройстве перестанет работать. '
+          'Войти можно снова через Telegram.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Выйти',
+              style: TextStyle(color: JatareColors.coral),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(sessionProvider.notifier).signOut();
+    }
+  }
+}
