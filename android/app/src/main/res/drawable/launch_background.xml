@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Фон при запуске: тёплая бумага бренда с кольцом Jatare по центру. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/jatare_paper"/>
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_mark"/>
+    </item>
+</layer-list>

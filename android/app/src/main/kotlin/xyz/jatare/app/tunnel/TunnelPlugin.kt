@@ -1,0 +1,159 @@
+/*
+ * Jatare: мост Flutter ↔ нативный туннель.
+ *
+ * MethodChannel `xyz.jatare.app/tunnel` — команды (разрешение, подключение,
+ * отключение, статистика). EventChannel `xyz.jatare.app/tunnel/events` —
+ * поток состояния туннеля для UI.
+ */
+package xyz.jatare.app.tunnel
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import android.os.Handler
+import android.os.Looper
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
+
+/** Плагин туннеля: регистрируется из MainActivity. */
+class TunnelPlugin :
+    FlutterPlugin,
+    MethodChannel.MethodCallHandler,
+    EventChannel.StreamHandler,
+    ActivityAware,
+    PluginRegistry.ActivityResultListener {
+
+    private lateinit var context: Context
+    private lateinit var methodChannel: MethodChannel
+    private lateinit var eventChannel: EventChannel
+    private var activity: Activity? = null
+    private var activityBinding: ActivityPluginBinding? = null
+    private var eventSink: EventChannel.EventSink? = null
+    private var pendingPermissionResult: MethodChannel.Result? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        context = binding.applicationContext
+        methodChannel = MethodChannel(binding.binaryMessenger, METHOD_CHANNEL)
+        eventChannel = EventChannel(binding.binaryMessenger, EVENT_CHANNEL)
+        methodChannel.setMethodCallHandler(this)
+        eventChannel.setStreamHandler(this)
+
+        TunnelManager.setListener { state, error ->
+            mainHandler.post {
+                eventSink?.success(state.wire)
+                if (error != null) eventSink?.error("tunnel", error, null)
+            }
+        }
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        TunnelManager.setListener(null)
+        methodChannel.setMethodCallHandler(null)
+        eventChannel.setStreamHandler(null)
+    }
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activity = binding.activity
+        activityBinding = binding
+        binding.addActivityResultListener(this)
+    }
+
+    override fun onDetachedFromActivity() {
+        activityBinding?.removeActivityResultListener(this)
+        activityBinding = null
+        activity = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        onAttachedToActivity(binding)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "requestPermission" -> requestPermission(result)
+            "connect" -> connect(call, result)
+            "disconnect" -> {
+                TunnelManager.disconnect()
+                result.success(null)
+            }
+            "getState" -> result.success(TunnelManager.state.wire)
+            "getStats" -> result.success(statsMap())
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun requestPermission(result: MethodChannel.Result) {
+        val currentActivity = activity
+        if (currentActivity == null) {
+            result.error("no_activity", "Нет активного экрана", null)
+            return
+        }
+        val intent = VpnService.prepare(currentActivity)
+        if (intent == null) {
+            result.success(true)
+            return
+        }
+        pendingPermissionResult = result
+        currentActivity.startActivityForResult(intent, VPN_PERMISSION_REQUEST)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != VPN_PERMISSION_REQUEST) return false
+        pendingPermissionResult?.success(resultCode == Activity.RESULT_OK)
+        pendingPermissionResult = null
+        return true
+    }
+
+    private fun connect(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            val params = TunnelParams(
+                config = call.argument<String>("config").orEmpty(),
+                address = call.argument<String>("address").orEmpty(),
+                dns = call.argument<List<String>>("dns").orEmpty(),
+                allowedIps = call.argument<List<String>>("allowedIps").orEmpty(),
+                mtu = call.argument<Int>("mtu") ?: 1280,
+                sessionName = call.argument<String>("sessionName") ?: "Jatare",
+            )
+            TunnelManager.connect(context, params)
+            result.success(null)
+        } catch (e: TunnelException) {
+            result.error("connect_failed", e.code, null)
+        } catch (e: Exception) {
+            result.error("connect_failed", e.message, null)
+        }
+    }
+
+    private fun statsMap(): Map<String, Any?> {
+        val s = TunnelManager.stats()
+        return mapOf(
+            "rxBytes" to s.rxBytes,
+            "txBytes" to s.txBytes,
+            "lastHandshakeMs" to s.lastHandshakeMs,
+        )
+    }
+
+    override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        eventSink = events
+        events?.success(TunnelManager.state.wire)
+    }
+
+    override fun onCancel(arguments: Any?) {
+        eventSink = null
+    }
+
+    companion object {
+        const val METHOD_CHANNEL = "xyz.jatare.app/tunnel"
+        const val EVENT_CHANNEL = "xyz.jatare.app/tunnel/events"
+        private const val VPN_PERMISSION_REQUEST = 0x4A31
+    }
+}
