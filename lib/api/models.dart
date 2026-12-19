@@ -147,7 +147,7 @@ class VpnServer {
 
   factory VpnServer.fromJson(Map<String, dynamic> json) => VpnServer(
         id: (json['id'] as num?)?.toInt() ?? 0,
-        acontrolId: json['acontrol_id'] as String?,
+        acontrolId: json['acontrol_id']?.toString(),
         name: json['name'] as String? ?? '',
         label: json['label'] as String? ?? '',
         flag: json['flag'] as String? ?? '',
