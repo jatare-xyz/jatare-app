@@ -44,6 +44,8 @@ flutter_secure_storage (токен), http (API).
 ### Требования
 
 - Flutter (канал stable)
+- **JDK 21** для Gradle. Более новые JDK (например, 27) Gradle пока не
+  поддерживает — сборка падает с «Unsupported class file major version».
 - Android SDK: platform 36, build-tools 36, NDK 28.2.13676358
 - Go 1.25+ **с патчем `CLOCK_BOOTTIME`** (см. `tools/README.md`) — чтобы
   таймеры туннеля переживали сон устройства, как в официальном клиенте AmneziaWG
@@ -61,8 +63,11 @@ tools/build-native.sh
 
 ```bash
 flutter pub get
-flutter build apk --debug
+flutter build apk --release --target-platform android-arm64,android-x64
 ```
+
+Готовый APK — в `build/app/outputs/flutter-apk/`. Для сборки без Go-тулчейна
+готовые `libwg-go.so` уже лежат в `jniLibs/` — коммитятся вместе с кодом.
 
 ## Структура
 
