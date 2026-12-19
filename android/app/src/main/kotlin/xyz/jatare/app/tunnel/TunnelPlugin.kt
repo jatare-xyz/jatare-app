@@ -39,6 +39,10 @@ class TunnelPlugin :
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /** Фоновый поток для подключения: главный поток ждать создания сервиса не может. */
+    private val connectExecutor =
+        java.util.concurrent.Executors.newSingleThreadExecutor()
+
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
         methodChannel = MethodChannel(binding.binaryMessenger, METHOD_CHANNEL)
@@ -58,6 +62,7 @@ class TunnelPlugin :
         TunnelManager.setListener(null)
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
+        connectExecutor.shutdown()
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
@@ -115,21 +120,28 @@ class TunnelPlugin :
     }
 
     private fun connect(call: MethodCall, result: MethodChannel.Result) {
-        try {
-            val params = TunnelParams(
-                config = call.argument<String>("config").orEmpty(),
-                address = call.argument<String>("address").orEmpty(),
-                dns = call.argument<List<String>>("dns").orEmpty(),
-                allowedIps = call.argument<List<String>>("allowedIps").orEmpty(),
-                mtu = call.argument<Int>("mtu") ?: 1280,
-                sessionName = call.argument<String>("sessionName") ?: "Jatare",
-            )
-            TunnelManager.connect(context, params)
-            result.success(null)
-        } catch (e: TunnelException) {
-            result.error("connect_failed", e.code, null)
-        } catch (e: Exception) {
-            result.error("connect_failed", e.message, null)
+        val params = TunnelParams(
+            config = call.argument<String>("config").orEmpty(),
+            address = call.argument<String>("address").orEmpty(),
+            dns = call.argument<List<String>>("dns").orEmpty(),
+            allowedIps = call.argument<List<String>>("allowedIps").orEmpty(),
+            mtu = call.argument<Int>("mtu") ?: 1280,
+            sessionName = call.argument<String>("sessionName") ?: "Jatare",
+        )
+
+        // Подключение делаем в фоновом потоке: TunnelManager ждёт, пока система
+        // создаст VpnService, а её жизненный цикл выполняется в главном потоке.
+        // Если ждать из главного — сервис не успеет стартовать (взаимная
+        // блокировка), поэтому нельзя вызывать это прямо в onMethodCall.
+        connectExecutor.execute {
+            try {
+                TunnelManager.connect(context, params)
+                mainHandler.post { result.success(null) }
+            } catch (e: TunnelException) {
+                mainHandler.post { result.error("connect_failed", e.code, null) }
+            } catch (e: Exception) {
+                mainHandler.post { result.error("connect_failed", e.message, null) }
+            }
         }
     }
 

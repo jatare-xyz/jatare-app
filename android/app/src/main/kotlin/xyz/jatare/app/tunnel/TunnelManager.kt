@@ -26,9 +26,7 @@ data class TunnelParams(
     val allowedIps: List<String>,
     val mtu: Int,
     val sessionName: String,
-)
-
-/** Состояние туннеля для UI. */
+)/** Состояние туннеля для UI. */
 enum class TunnelState(val wire: String) {
     DOWN("down"),
     CONNECTING("connecting"),
