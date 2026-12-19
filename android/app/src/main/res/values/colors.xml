@@ -2,4 +2,6 @@
 <resources>
     <color name="jatare_paper">#F7F5F2</color>
     <color name="jatare_ink">#17171C</color>
+    <!-- Фон иконки приложения: всегда чернильный, тема не влияет. -->
+    <color name="ic_launcher_background">#17171C</color>
 </resources>
