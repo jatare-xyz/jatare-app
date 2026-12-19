@@ -54,10 +54,10 @@ class AccountScreen extends ConsumerWidget {
                           fontSize: 17,
                         ),
                       ),
-                      if ((customer?.telegramUsername ?? '').isNotEmpty) ...[
+                      if ((customer?.accountHandle ?? '').isNotEmpty) ...[
                         const SizedBox(height: 3),
                         Text(
-                          '@${customer!.telegramUsername}',
+                          customer!.accountHandle,
                           style: TextStyle(color: p.muted, fontSize: 13.5),
                         ),
                       ],
@@ -219,7 +219,7 @@ class AccountScreen extends ConsumerWidget {
         title: const Text('Выйти из аккаунта?'),
         content: const Text(
           'Ключ на этом устройстве перестанет работать. '
-          'Войти можно снова через Telegram.',
+          'Войти можно снова через Telegram или ВКонтакте.',
         ),
         actions: [
           TextButton(

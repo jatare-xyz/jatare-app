@@ -14,6 +14,8 @@ class Customer {
     this.fullName = '',
     this.telegramId,
     this.telegramUsername,
+    this.vkId,
+    this.vkUrl,
     this.device,
     this.registeredAt,
     this.usedTrial = false,
@@ -27,6 +29,8 @@ class Customer {
   final String fullName;
   final int? telegramId;
   final String? telegramUsername;
+  final int? vkId;
+  final String? vkUrl;
   final String? device;
   final DateTime? registeredAt;
   final bool usedTrial;
@@ -40,6 +44,8 @@ class Customer {
         fullName: json['full_name'] as String? ?? '',
         telegramId: (json['telegram_id'] as num?)?.toInt(),
         telegramUsername: json['telegram_username'] as String?,
+        vkId: (json['vk_id'] as num?)?.toInt(),
+        vkUrl: json['vk_url'] as String?,
         device: json['device'] as String?,
         registeredAt: _date(json['registered_at']),
         usedTrial: json['used_trial'] as bool? ?? false,
@@ -48,13 +54,23 @@ class Customer {
         activeUntil: _date(json['active_until']),
       );
 
-  /// Отображаемое имя: полное, иначе имя, иначе имя пользователя в Telegram.
+  /// Отображаемое имя: полное, иначе имя, иначе имя пользователя в Telegram,
+  /// иначе ссылка на профиль ВК.
   String get displayName {
     if (fullName.trim().isNotEmpty) return fullName.trim();
     final joined = '$firstName $lastName'.trim();
     if (joined.isNotEmpty) return joined;
     if ((telegramUsername ?? '').isNotEmpty) return '@$telegramUsername';
+    if (vkId != null) return 'ВК id$vkId';
     return 'Пользователь';
+  }
+
+  /// Подпись аккаунта под именем: `@username` в Telegram или ссылка на ВК.
+  /// Пусто, если показывать нечего.
+  String get accountHandle {
+    if ((telegramUsername ?? '').isNotEmpty) return '@$telegramUsername';
+    if (vkId != null) return 'ВК id$vkId';
+    return '';
   }
 }
 

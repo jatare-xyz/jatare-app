@@ -92,19 +92,26 @@ class JatareApi {
         'Content-Type': 'application/json',
       };
 
-  // --- Вход через Telegram ---
+  // --- Вход через Telegram и ВКонтакте ---
 
-  /// Начинает вход: возвращает nonce и deep-link на бота.
+  /// Начинает вход через Telegram: возвращает nonce и deep-link на бота.
   Future<AuthStart> startTelegramAuth() async {
     final json = await _post('/auth/telegram/start', authorized: false);
     return AuthStart.fromJson(json);
   }
 
-  /// Опрашивает статус входа по nonce.
-  Future<AuthStatusResult> telegramAuthStatus(String nonce) async {
+  /// Начинает вход через ВКонтакте: возвращает nonce и ссылку на сообщество
+  /// с параметром `ref=auth_<nonce>`.
+  Future<AuthStart> startVkAuth() async {
+    final json = await _post('/auth/vk/start', authorized: false);
+    return AuthStart.fromJson(json);
+  }
+
+  /// Опрашивает общий статус входа по nonce (Telegram и ВК).
+  Future<AuthStatusResult> authStatus(String nonce) async {
     try {
       final json = await _get(
-        '/auth/telegram/status',
+        '/auth/status',
         query: {'nonce': nonce},
         authorized: false,
       );
@@ -125,6 +132,10 @@ class JatareApi {
       rethrow;
     }
   }
+
+  /// Опрашивает статус входа по nonce (устаревший адрес, алиас [authStatus]).
+  @Deprecated('Используйте authStatus — адрес общий для Telegram и ВК')
+  Future<AuthStatusResult> telegramAuthStatus(String nonce) => authStatus(nonce);
 
   /// Отзывает текущий токен устройства.
   Future<void> logout() async {

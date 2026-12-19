@@ -65,6 +65,34 @@ void main() {
       expect(customer.displayName, '@ivan');
     });
 
+    test('displayName падает на идентификатор ВК', () {
+      const customer = Customer(id: 1, vkId: 42);
+      expect(customer.displayName, 'ВК id42');
+      expect(customer.accountHandle, 'ВК id42');
+    });
+
+    test('accountHandle предпочитает Telegram', () {
+      const customer =
+          Customer(id: 1, telegramUsername: 'ivan', vkId: 42);
+      expect(customer.accountHandle, '@ivan');
+    });
+
+    test('accountHandle пуст, если аккаунты не привязаны', () {
+      const customer = Customer(id: 1, fullName: 'Тест');
+      expect(customer.accountHandle, isEmpty);
+    });
+
+    test('разбирает поля ВК', () {
+      final customer = Customer.fromJson({
+        'id': 9,
+        'full_name': 'Тест',
+        'vk_id': 12345,
+        'vk_url': 'https://vk.ru/id12345',
+      });
+      expect(customer.vkId, 12345);
+      expect(customer.vkUrl, 'https://vk.ru/id12345');
+    });
+
     test('разбирает даты и флаги', () {
       final customer = Customer.fromJson({
         'id': 5,
