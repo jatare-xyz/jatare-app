@@ -406,13 +406,21 @@ class ServerTile extends StatelessWidget {
               ],
             ),
           ),
-          if (server.isCascade) ...[
-            const SizedBox(width: 8),
-            const JatareTag(label: 'Каскад', accent: true),
-          ],
-          if (server.isDefault) ...[
-            const SizedBox(width: 8),
-            const JatareTag(label: 'Рекомендуем'),
+          if (server.isCascade || server.isDefault) ...[
+            const SizedBox(width: 10),
+            // Бейджи столбиком по правому краю, чтобы не занимать всю строку.
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (server.isDefault)
+                  const JatareTag(label: 'Рекомендуем'),
+                if (server.isDefault && server.isCascade)
+                  const SizedBox(height: 6),
+                if (server.isCascade)
+                  const JatareTag(label: 'Каскад', accent: true),
+              ],
+            ),
           ],
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ],
