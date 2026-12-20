@@ -132,6 +132,19 @@ void main() {
       });
       expect(customer.trialAvailable, isTrue);
     });
+
+    test('разбирает список ОС клиента', () {
+      final customer = Customer.fromJson({
+        'id': 5,
+        'devices': ['android', 'linux'],
+      });
+      expect(customer.devices, ['android', 'linux']);
+    });
+
+    test('devices пуст, если бэкенд не прислал', () {
+      final customer = Customer.fromJson({'id': 5});
+      expect(customer.devices, isEmpty);
+    });
   });
 
   group('Subscription', () {

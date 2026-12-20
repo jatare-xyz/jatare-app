@@ -95,15 +95,25 @@ class JatareApi {
   // --- Вход через Telegram и ВКонтакте ---
 
   /// Начинает вход через Telegram: возвращает nonce и deep-link на бота.
-  Future<AuthStart> startTelegramAuth() async {
-    final json = await _post('/auth/telegram/start', authorized: false);
+  ///
+  /// `os` — операционная система приложения: сервер сохраняет её за клиентом.
+  Future<AuthStart> startTelegramAuth({String? os}) async {
+    final json = await _post(
+      '/auth/telegram/start',
+      body: {if (os != null && os.isNotEmpty) 'os': os},
+      authorized: false,
+    );
     return AuthStart.fromJson(json);
   }
 
   /// Начинает вход через ВКонтакте: возвращает nonce и ссылку на сообщество
   /// с параметром `ref=auth_<nonce>`.
-  Future<AuthStart> startVkAuth() async {
-    final json = await _post('/auth/vk/start', authorized: false);
+  Future<AuthStart> startVkAuth({String? os}) async {
+    final json = await _post(
+      '/auth/vk/start',
+      body: {if (os != null && os.isNotEmpty) 'os': os},
+      authorized: false,
+    );
     return AuthStart.fromJson(json);
   }
 
@@ -146,6 +156,15 @@ class JatareApi {
 
   Future<Customer> me() async {
     return Customer.fromJson(await _get('/me'));
+  }
+
+  /// Сообщает серверу ОС этого устройства. За клиентом сохраняется список всех
+  /// ОС, с которых он заходил. Ошибку не считаем критичной: вход не должен
+  /// ломаться, если сервер не принял сообщение.
+  Future<List<String>> reportDevice(String os) async {
+    final json = await _post('/me/device', body: {'os': os});
+    final list = json['devices'] as List<dynamic>? ?? const [];
+    return list.map((e) => e.toString()).toList(growable: false);
   }
 
   Future<Subscription> subscription() async {

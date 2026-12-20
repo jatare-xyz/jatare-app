@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/jatare_api.dart';
 import '../api/models.dart';
+import '../app/client_os.dart';
 import 'token_storage.dart';
 import 'tunnel.dart';
 
@@ -43,6 +44,7 @@ class SessionController extends AsyncNotifier<Session> {
     final api = JatareApi()..token = token;
     try {
       final customer = await api.me();
+      await _reportDevice(api);
       return SessionSignedIn(api: api, customer: customer);
     } on ApiException catch (e) {
       // Токен протух/отозван — чистим и просим войти заново. Сетевые сбои
@@ -63,10 +65,22 @@ class SessionController extends AsyncNotifier<Session> {
     final api = JatareApi()..token = token;
     try {
       final customer = await api.me();
+      await _reportDevice(api);
       state = AsyncValue.data(SessionSignedIn(api: api, customer: customer));
     } catch (e, st) {
       await storage.clear();
       state = AsyncValue.error(e, st);
+    }
+  }
+
+  /// Сообщает серверу ОС этого устройства. Best-effort: сбой не мешает входу.
+  Future<void> _reportDevice(JatareApi api) async {
+    final os = clientOs();
+    if (os.isEmpty) return;
+    try {
+      await api.reportDevice(os);
+    } on ApiException {
+      // ОС — вспомогательные данные; вход из-за неё не отменяем.
     }
   }
 

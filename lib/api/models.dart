@@ -18,6 +18,7 @@ class Customer {
     this.vkUrl,
     this.botLink,
     this.device,
+    this.devices = const [],
     this.registeredAt,
     this.usedTrial = false,
     this.trialAvailable = false,
@@ -39,6 +40,10 @@ class Customer {
   final String? botLink;
 
   final String? device;
+
+  /// Все ОС, с которых клиент заходил в приложение (от свежих к старым).
+  final List<String> devices;
+
   final DateTime? registeredAt;
   final bool usedTrial;
 
@@ -59,6 +64,7 @@ class Customer {
         vkUrl: json['vk_url'] as String?,
         botLink: json['bot_link'] as String?,
         device: json['device'] as String?,
+        devices: _stringList(json['devices']),
         registeredAt: _date(json['registered_at']),
         usedTrial: json['used_trial'] as bool? ?? false,
         trialAvailable: json['trial_available'] as bool? ?? false,

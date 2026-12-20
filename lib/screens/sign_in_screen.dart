@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/jatare_api.dart';
 import '../api/models.dart';
+import '../app/client_os.dart';
 import '../state/session.dart';
 import '../theme/jatare_logo.dart';
 import '../theme/jatare_theme.dart';
@@ -113,9 +114,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
     });
 
     try {
+      final os = clientOs();
       final start = switch (method) {
-        _Method.telegram => await _api.startTelegramAuth(),
-        _Method.vk => await _api.startVkAuth(),
+        _Method.telegram => await _api.startTelegramAuth(os: os),
+        _Method.vk => await _api.startVkAuth(os: os),
       };
       _nonce = start.nonce;
       _deepLink = start.deepLink;
