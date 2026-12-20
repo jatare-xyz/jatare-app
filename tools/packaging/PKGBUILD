@@ -19,7 +19,7 @@ license=('custom:proprietary')
 depends=('gtk3' 'libsecret' 'polkit' 'iproute2' 'systemd' 'libx11' 'libxi')
 makedepends=('clang' 'cmake' 'ninja' 'pkgconf' 'flutter' 'git' 'librsvg' 'go')
 install=jatare.install
-source=("$pkgname-$pkgver.tar.gz::https://github.com/aperechnev/jatare-app/archive/refs/tags/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://github.com/jatare-xyz/jatare-app/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 build() {
