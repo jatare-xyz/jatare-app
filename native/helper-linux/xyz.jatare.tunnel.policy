@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+
+  <vendor>Jatare</vendor>
+  <vendor_url>https://jatare.xyz</vendor_url>
+  <icon_name>jatare</icon_name>
+
+  <!--
+    Действие для привилегированного helper'а туннеля. Аннотация exec.path
+    привязывает его к стабильному системному пути: helper запускается через
+    pkexec именно оттуда, поэтому диалог показывает понятное имя действия, а
+    не общий «org.freedesktop.policykit.exec».
+
+    allow_active=auth_admin_keep — как у NetworkManager: пользователь
+    подтверждает доступ один раз за сессию, дальше пароль кэшируется.
+  -->
+  <action id="xyz.jatare.tunnel">
+    <description>Управление VPN-туннелем Jatare</description>
+    <message>Требуется разрешение на управление VPN-туннелем Jatare</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/jatare/jatare-helper</annotate>
+  </action>
+
+</policyconfig>

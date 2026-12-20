@@ -7,8 +7,15 @@ import '../tunnel/jatare_tunnel.dart';
 import 'session.dart';
 import 'servers.dart';
 
+export '../tunnel/tunnel_types.dart'
+    show TunnelState, TunnelStats, VpnConflict, TunnelException;
+
 /// Обёртка над нативным туннелем.
-final tunnelProvider = Provider<JatareTunnel>((ref) => JatareTunnel());
+final tunnelProvider = Provider<JatareTunnel>((ref) {
+  final tunnel = JatareTunnel();
+  ref.onDispose(tunnel.dispose);
+  return tunnel;
+});
 
 /// Состояние подключения и статистика.
 class TunnelStatus {
@@ -199,6 +206,10 @@ class TunnelController extends Notifier<TunnelStatus> {
     if (text.contains('server_full')) return 'На сервере нет свободных мест';
     if (text.contains('no_servers')) return 'Нет доступных серверов';
     if (text.contains('server_error')) return 'Сервер временно не отвечает';
+    if (e is TunnelException) return e.message;
+    if (text.contains('TunnelException')) {
+      return text.replaceFirst('TunnelException: ', '');
+    }
     if (text.contains('ApiException')) {
       final match = RegExp(r'message: (.*)\)').firstMatch(text);
       return match?.group(1) ?? 'Не удалось подключиться';

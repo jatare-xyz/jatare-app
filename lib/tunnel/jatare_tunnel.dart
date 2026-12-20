@@ -1,103 +1,55 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 import '../api/models.dart';
 import 'awg_config.dart';
+import 'linux_helper_backend.dart';
+import 'method_channel_backend.dart';
+import 'tunnel_backend.dart';
+import 'tunnel_types.dart';
 
-/// Состояние туннеля.
-enum TunnelState { down, connecting, up, disconnecting }
+export 'tunnel_types.dart'
+    show TunnelState, TunnelStats, VpnConflict, TunnelConnectRequest,
+        TunnelException;
 
-/// Статистика туннеля: рукопожатие и трафик.
-class TunnelStats {
-  const TunnelStats({
-    this.rxBytes = 0,
-    this.txBytes = 0,
-    this.lastHandshake,
-  });
-
-  final int rxBytes;
-  final int txBytes;
-
-  /// Время последнего рукопожатия. `null` — ещё не было.
-  final DateTime? lastHandshake;
-
-  factory TunnelStats.fromMap(Map<Object?, Object?> map) => TunnelStats(
-        rxBytes: (map['rxBytes'] as num?)?.toInt() ?? 0,
-        txBytes: (map['txBytes'] as num?)?.toInt() ?? 0,
-        lastHandshake: map['lastHandshakeMs'] == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(
-                (map['lastHandshakeMs'] as num).toInt(),
-              ),
-      );
-}
-
-/// Состояние соседних VPN в системе.
+/// Мост к нативному AmneziaWG-туннелю.
 ///
-/// Нужно, чтобы заранее предупредить пользователя: если чужой VPN включён в
-/// режиме «Always-on» (особенно с блокировкой соединений без VPN), наш туннель
-/// поднять не получится.
-class VpnConflict {
-  const VpnConflict({
-    this.otherVpnActive = false,
-    this.alwaysOnOtherApp = false,
-  });
-
-  /// Сейчас поднят VPN-интерфейс другого приложения.
-  final bool otherVpnActive;
-
-  /// В настройках системы выбран постоянный VPN другого приложения.
-  final bool alwaysOnOtherApp;
-
-  /// Есть ли что сообщать пользователю.
-  bool get hasConflict => otherVpnActive || alwaysOnOtherApp;
-}
-
-/// Мост к нативному AmneziaWG-туннелю (Android VpnService + amneziawg-go).
+/// Выбирает платформенный бэкенд:
+///  - Android — `MethodChannelBackend` (Kotlin `VpnService` + `amneziawg-go`);
+///  - Linux — `LinuxHelperBackend` (привилегированный helper через `pkexec`);
+///  - остальные платформы — заглушка, методы бросают [UnsupportedError].
 ///
-/// На Android реализован в Kotlin (`TunnelPlugin`), общается через
-/// MethodChannel/EventChannel. На других платформах пока не поддержан —
-/// методы бросают [UnsupportedError].
+/// Общая логика (резолв адреса узла, сборка UAPI-строки) живёт здесь, бэкенды
+/// получают уже готовые параметры.
 class JatareTunnel {
-  JatareTunnel({MethodChannel? methodChannel, EventChannel? eventChannel})
-      : _method = methodChannel ??
-            const MethodChannel('xyz.jatare.app/tunnel'),
-        _events = eventChannel ??
-            const EventChannel('xyz.jatare.app/tunnel/events');
+  JatareTunnel({TunnelBackend? backend}) : _backend = backend ?? _createBackend();
 
-  final MethodChannel _method;
-  final EventChannel _events;
+  final TunnelBackend _backend;
 
-  Stream<TunnelState> get stateStream => _events
-      .receiveBroadcastStream()
-      .map((event) => _stateFromName(event as String?))
-      .handleError((_) {});
+  static TunnelBackend _createBackend() {
+    if (kIsWeb) return _UnsupportedBackend();
+    if (Platform.isAndroid) return MethodChannelBackend();
+    if (Platform.isLinux) return LinuxHelperBackend();
+    return _UnsupportedBackend();
+  }
+
+  /// Поддерживается ли нативный туннель на текущей платформе.
+  static bool get isSupported {
+    if (kIsWeb) return false;
+    return Platform.isAndroid || Platform.isLinux;
+  }
+
+  Stream<TunnelState> get stateStream => _backend.stateStream;
 
   /// Запрашивает разрешение системы на VPN. Возвращает `true`, если выдано.
-  Future<bool> requestPermission() async {
-    final granted = await _method.invokeMethod<bool>('requestPermission');
-    return granted ?? false;
-  }
+  Future<bool> requestPermission() => _backend.requestPermission();
 
   /// Состояние соседних VPN в системе: чужой активный и постоянный (Always-on).
   ///
   /// На не-Android и при недоступности нативной стороны возвращает пустое
   /// значение: проверка — подсказка, а не блокировка.
-  Future<VpnConflict> vpnConflict() async {
-    try {
-      final map = await _method
-          .invokeMethod<Map<Object?, Object?>>('getVpnStatus');
-      if (map == null) return const VpnConflict();
-      return VpnConflict(
-        otherVpnActive: map['otherVpnActive'] as bool? ?? false,
-        alwaysOnOtherApp: map['alwaysOnOtherApp'] as bool? ?? false,
-      );
-    } catch (_) {
-      return const VpnConflict();
-    }
-  }
+  Future<VpnConflict> vpnConflict() => _backend.vpnConflict();
 
   /// Поднимает туннель по разобранному конфигу.
   ///
@@ -105,14 +57,16 @@ class JatareTunnel {
   /// UAPI только IP (`netip.ParseAddrPort`), имя хоста оно не понимает.
   Future<void> connect(VpnConfig config, {required String sessionName}) async {
     final endpoint = await _resolveEndpoint(config.endpoint);
-    await _method.invokeMethod<void>('connect', {
-      'config': buildAwgUserspaceConfig(config, endpointOverride: endpoint),
-      'address': config.address,
-      'dns': config.dns,
-      'allowedIps': config.allowedIps,
-      'mtu': config.mtu ?? 1280,
-      'sessionName': sessionName,
-    });
+    await _backend.connect(
+      TunnelConnectRequest(
+        config: buildAwgUserspaceConfig(config, endpointOverride: endpoint),
+        address: config.address,
+        dns: config.dns,
+        allowedIps: config.allowedIps,
+        mtu: config.mtu ?? 1280,
+        sessionName: sessionName,
+      ),
+    );
   }
 
   /// Резолвит `host:port` в `ip:port`. При неудаче возвращает исходное значение.
@@ -137,36 +91,48 @@ class JatareTunnel {
   }
 
   /// Опускает туннель.
-  Future<void> disconnect() async {
-    await _method.invokeMethod<void>('disconnect');
-  }
+  Future<void> disconnect() => _backend.disconnect();
 
   /// Текущее состояние.
-  Future<TunnelState> currentState() async {
-    final name = await _method.invokeMethod<String>('getState');
-    return _stateFromName(name);
-  }
+  Future<TunnelState> currentState() => _backend.currentState();
 
   /// Имя активной сессии туннеля. `null`, если туннель опущен.
-  Future<String?> sessionName() =>
-      _method.invokeMethod<String>('getSessionName');
+  Future<String?> sessionName() => _backend.sessionName();
 
   /// Текущая статистика.
-  Future<TunnelStats> stats() async {
-    final map = await _method.invokeMethod<Map<Object?, Object?>>('getStats');
-    return map == null ? const TunnelStats() : TunnelStats.fromMap(map);
-  }
+  Future<TunnelStats> stats() => _backend.stats();
 
-  TunnelState _stateFromName(String? name) {
-    switch (name) {
-      case 'up':
-        return TunnelState.up;
-      case 'connecting':
-        return TunnelState.connecting;
-      case 'disconnecting':
-        return TunnelState.disconnecting;
-      default:
-        return TunnelState.down;
-    }
-  }
+  /// Освобождает ресурсы бэкенда.
+  void dispose() => _backend.dispose();
+}
+
+/// Заглушка для платформ без нативной поддержки туннеля.
+class _UnsupportedBackend implements TunnelBackend {
+  @override
+  Stream<TunnelState> get stateStream => const Stream<TunnelState>.empty();
+
+  @override
+  Future<bool> requestPermission() async => false;
+
+  @override
+  Future<VpnConflict> vpnConflict() async => const VpnConflict();
+
+  @override
+  Future<void> connect(TunnelConnectRequest request) =>
+      throw UnsupportedError('Туннель не поддержан на этой платформе');
+
+  @override
+  Future<void> disconnect() async {}
+
+  @override
+  Future<TunnelState> currentState() async => TunnelState.down;
+
+  @override
+  Future<String?> sessionName() async => null;
+
+  @override
+  Future<TunnelStats> stats() async => const TunnelStats();
+
+  @override
+  void dispose() {}
 }

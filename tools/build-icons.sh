@@ -2,7 +2,10 @@
 #
 # Генерация растров иконок и сплэша из фирменных SVG.
 #
-# Исходники лежат в assets/brand/, результат — в android/app/src/main/res/.
+# Исходники лежат в assets/brand/, результат:
+#   - Android: android/app/src/main/res/;
+#   - Linux:   linux/runner/resources/ (иконка окна) и assets/brand/ (для
+#              .desktop-файла).
 # Запускать после правок SVG или если иконки пропали (flutter create
 # перезаписывает ic_launcher.png своей стандартной иконкой).
 #
@@ -16,6 +19,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BRAND="$ROOT/assets/brand"
 RES="$ROOT/android/app/src/main/res"
+LINUX_RES="$ROOT/linux/runner/resources"
 
 if ! command -v rsvg-convert >/dev/null 2>&1; then
   echo "!! нужен rsvg-convert (librsvg). Установите: sudo pacman -S librsvg" >&2
@@ -64,5 +68,10 @@ mkdir -p "$RES/drawable" "$RES/drawable-night"
 render "$BRAND/splash_light.svg" 240 "$RES/drawable/splash_mark.png"
 render "$BRAND/splash_dark.svg" 240 "$RES/drawable-night/splash_mark.png"
 echo "  drawable/splash_mark.png, drawable-night/splash_mark.png"
+
+echo "== иконка окна для Linux =="
+mkdir -p "$LINUX_RES"
+render "$BRAND/app_icon.svg" 512 "$LINUX_RES/app_icon.png"
+echo "  linux/runner/resources/app_icon.png"
 
 echo "== готово =="

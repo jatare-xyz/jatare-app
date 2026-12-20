@@ -1,10 +1,18 @@
-# Сборка нативного ядра
+# Сборка нативных компонентов
 
-Ядро туннеля — [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go)
-(MIT). Оно собирается как C-разделяемая библиотека (`c-shared`) и
-подключается к Kotlin через JNI.
+Туннель везде работает на ядре
+[amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) (MIT). Обвязка
+различается по платформам:
 
-## Быстрый старт
+- **Android** — ядро собирается как C-разделяемая библиотека (`c-shared`) и
+  подключается к Kotlin через JNI (см. ниже).
+- **Linux** — ядро встраивается в отдельный привилегированный helper
+  (`native/helper-linux`), который приложение запускает через `pkexec` и
+  общается с ним по stdin/stdout (см. «Helper для Linux»).
+
+## Android: `libwg-go.so`
+
+### Быстрый старт
 
 ```bash
 tools/build-native.sh
@@ -19,6 +27,37 @@ tools/build-native.sh
 
 Скрипт собирает `libwg-go.so` под ABI `arm64-v8a` и `x86_64` и раскладывает в
 `android/app/src/main/jniLibs/<abi>/`.
+
+## Helper для Linux: `jatare-helper`
+
+TUN и маршруты требуют root, поэтому на Linux ядро живёт в helper'е. Он
+собирается статически (`CGO_ENABLED=0`) и коммитится рядом с исходниками, чтобы
+`flutter build linux` не требовал Go-тулчейна.
+
+```bash
+tools/build-helper-linux.sh          # GOARCH по умолчанию — текущая машина
+tools/build-helper-linux.sh arm64    # явно
+```
+
+Результат — `native/helper-linux/jatare-helper`; `flutter build linux` кладёт
+его в бандл рядом с приложением (см. `linux/CMakeLists.txt`). Установка на
+систему — `tools/install-linux.sh` (требует root).
+
+## Упаковка Linux в пакеты
+
+Одной командой собираются `.deb`, `.rpm`, `.pkg.tar.zst` (pacman) и `.AppImage`
+с указанием версии. По умолчанию — в контейнере (Debian 12), чтобы артефакты
+запускались на системах с glibc старее, чем у хоста-Arch.
+
+```bash
+tools/build-linux.sh --version 0.2.0            # все форматы, в контейнере
+tools/build-linux.sh --version 0.2.0 --build 5  # явный build-number
+tools/build-linux.sh --version 0.2.0 --formats deb,rpm
+tools/build-linux.sh --version 0.2.0 --native   # без docker (glibc хоста)
+tools/build-linux.sh --version 0.2.0 --base ubuntu:22.04
+```
+
+Артефакты — в `dist/<версия>/`. Подробности — в `tools/packaging/README.md`.
 
 ## Патч Go: `CLOCK_BOOTTIME`
 

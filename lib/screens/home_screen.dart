@@ -8,7 +8,6 @@ import '../state/session.dart';
 import '../state/tunnel.dart';
 import '../theme/jatare_logo.dart';
 import '../theme/jatare_theme.dart';
-import '../tunnel/jatare_tunnel.dart';
 import '../widgets/jatare_widgets.dart';
 import '../widgets/trial_offer.dart';
 
