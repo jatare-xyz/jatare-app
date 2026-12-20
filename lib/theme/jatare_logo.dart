@@ -53,9 +53,11 @@ class _MarkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.butt;
     const center = Offset(50, 50);
     const radius = 30.5;
-    // Разрыв там же, где в SVG: между 40.16° и 13.29° (в системе SVG, ось Y вниз).
-    const startAngle = -0.75;
-    const sweepAngle = 5.03;
+    // Разрыв там же, где в SVG (`mark.svg`): дуга идёт от -15° на 300°, оставляя
+    // 60° пустоты с центром в -45° — в правом верхнем углу, ровно под точку.
+    // Углы — в радианах, отсчёт по часовой стрелке (ось Y вниз, как в canvas).
+    const startAngle = -0.261799; // -15°
+    const sweepAngle = 5.235988; // 300°
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
       startAngle,
