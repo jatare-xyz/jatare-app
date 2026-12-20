@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Jatare
+GenericName=VPN
+Comment=VPN на протоколе AmneziaWG
+Exec=/opt/jatare/jatare_app
+Icon=jatare
+Terminal=false
+Categories=Network;
+Keywords=AmneziaWG;WireGuard;VPN-клиент;
+StartupNotify=true
+StartupWMClass=xyz.jatare.jatare_app

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/models.dart';
+import '../app/app_version.dart';
 import '../bot_links.dart';
 import '../state/servers.dart';
 import '../state/session.dart';
@@ -195,6 +196,13 @@ class AccountScreen extends ConsumerWidget {
             label: 'Выйти',
             variant: JatareButtonVariant.secondary,
             onPressed: () => _confirmSignOut(context, ref),
+          ),
+          const SizedBox(height: 24),
+          Center(
+            child: Text(
+              AppVersion.label,
+              style: TextStyle(color: p.muted, fontSize: 12.5),
+            ),
           ),
         ],
       ),

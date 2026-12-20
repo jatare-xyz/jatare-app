@@ -1,0 +1,59 @@
+# Maintainer: Jatare <support@jatare.xyz>
+#
+# PKGBUILD для Arch Linux / AUR.
+#
+# Собирает приложение из исходников репозитория через Flutter и упаковывает в
+# пакет pacman. Для быстрой сборки из готового бандла см. tools/build-linux.sh
+# (он собирает .pkg.tar.zst без makepkg).
+#
+# Сборка:
+#   makepkg -si
+#
+pkgname=jatare
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="VPN-клиент Jatare на протоколе AmneziaWG"
+arch=('x86_64')
+url="https://jatare.xyz"
+license=('custom:proprietary')
+depends=('gtk3' 'libsecret' 'polkit' 'iproute2')
+makedepends=('clang' 'cmake' 'ninja' 'pkgconf' 'flutter' 'git' 'librsvg' 'go')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/aperechnev/jatare-app/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "jatare-app-$pkgver"
+  # Нативное ядро туннеля (Linux-helper). Для Android нужен Android SDK/NDK.
+  GO_BIN=go tools/build-helper-linux.sh
+  flutter build linux --release \
+    --build-name "$pkgver" --build-rel "$pkgrel" \
+    --dart-define=APP_VERSION="$pkgver" --dart-define=APP_BUILD="$pkgrel"
+}
+
+package() {
+  cd "jatare-app-$pkgver"
+  local bundle="build/linux/x64/release/bundle"
+
+  install -d "$pkgdir/opt/jatare"
+  cp -a "$bundle/." "$pkgdir/opt/jatare/"
+  chmod 755 "$pkgdir/opt/jatare/jatare_app"
+
+  install -Dm755 native/helper-linux/jatare-helper \
+    "$pkgdir/usr/lib/jatare/jatare-helper"
+  install -Dm644 native/helper-linux/xyz.jatare.tunnel.policy \
+    "$pkgdir/usr/share/polkit-1/actions/xyz.jatare.tunnel.policy"
+
+  install -d "$pkgdir/usr/bin"
+  ln -s /opt/jatare/jatare_app "$pkgdir/usr/bin/jatare"
+
+  install -Dm644 tools/packaging/templates/jatare.desktop \
+    "$pkgdir/usr/share/applications/xyz.jatare.jatare_app.desktop"
+  install -Dm644 tools/packaging/templates/xyz.jatare.jatare_app.metainfo.xml \
+    "$pkgdir/usr/share/metainfo/xyz.jatare.jatare_app.metainfo.xml"
+
+  local size
+  for size in 16 24 32 48 64 128 256 512; do
+    install -Dm644 assets/brand/app_icon.svg \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/jatare.svg"
+  done
+}

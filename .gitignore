@@ -50,6 +50,10 @@ app.*.map.json
 # Артефакты сборки Android
 /android/build/
 
+# Артефакты упаковки Linux (.deb/.rpm/.pkg.tar.zst/.AppImage)
+/dist/
+/tools/packaging/.cache/
+
 # Заголовок, который gcc генерирует рядом с .so при c-shared сборке.
 /android/app/src/main/jniLibs/**/libwg-go.h
 

@@ -1,0 +1,25 @@
+#!/bin/sh
+#
+# AppRun — точка входа AppImage.
+#
+# GTK/X11/Wayland не бандлим: библиотеки плагинов лежат в usr/lib, их подхватываем
+# через LD_LIBRARY_PATH, а GTK, курсоры и темы берём с хоста (как обычное
+# GTK-приложение). Иначе AppImage раздувается и конфликтует с системным GTK.
+#
+# Внутри AppImage helper туннеля лежит рядом с бинарём (usr/bin), но pkexec
+# требует стабильный путь /usr/lib/jatare/jatare-helper (см. polkit-политику).
+# Приложение устанавливает его туда при первом подключении (APPIMAGE задан —
+# helper находит себя и вызывает `install-helper` через pkexec).
+
+set -e
+
+HERE="$(dirname "$(readlink -f "$0")")"
+export APPDIR="$HERE"
+export LD_LIBRARY_PATH="$HERE/usr/bin/lib:$HERE/usr/lib:$HERE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+# Путь к самому AppImage — приложение использует его как признак упаковки.
+if [ -z "$APPIMAGE" ] && [ -n "$ARGV0" ]; then
+  export APPIMAGE="$ARGV0"
+fi
+
+exec "$HERE/usr/bin/jatare_app" "$@"
