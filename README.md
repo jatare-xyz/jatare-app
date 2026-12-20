@@ -97,6 +97,19 @@ tools/build-linux.sh --version 0.2.0 --native   # без docker
 
 Артефакты — в `dist/<версия>/`. Подробности — `tools/packaging/README.md`.
 
+### Все платформы одной командой
+
+Собрать Linux-пакеты и Android-APK в один каталог `dist/<версия>/` с общей
+версией:
+
+```bash
+tools/build-all.sh --version 0.2.0                 # Linux-пакеты + APK
+tools/build-all.sh --version 0.2.0 --build 5       # + build-number
+tools/build-all.sh --version 0.2.0 --platforms android
+tools/build-all.sh --version 0.2.0 --linux-native  # Linux без docker
+tools/build-all.sh --version 0.2.0 --check         # перед сборкой analyze+test
+```
+
 ### Linux
 
 На десктопе TUN-устройство и настройка маршрутов требуют прав root, поэтому
@@ -151,6 +164,7 @@ native/
   helper-linux/  привилегированный helper туннеля (Go, Linux)
 tools/         сборка нативных компонентов и иконок
   build-linux.sh   упаковка Linux в .deb/.rpm/pacman/AppImage
+  build-all.sh     сборка всех платформ (Linux + Android) в dist/
   packaging/       скрипты и шаблоны упаковки
 ```
 

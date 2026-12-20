@@ -59,6 +59,38 @@ tools/build-linux.sh --version 0.2.0 --base ubuntu:22.04
 
 Артефакты — в `dist/<версия>/`. Подробности — в `tools/packaging/README.md`.
 
+## Сборка всех платформ одной командой
+
+`tools/build-all.sh` собирает всё, что мы поддерживаем (**Linux** и **Android**),
+в общий каталог `dist/<версия>/` с контрольными суммами. Версия и build-number
+задаются один раз и используются всеми платформами; Linux-часть делегируется в
+`build-linux.sh`.
+
+```bash
+tools/build-all.sh --version 0.2.0                 # Linux-пакеты + APK
+tools/build-all.sh --version 0.2.0 --build 5       # + build-number
+tools/build-all.sh --version 0.2.0 --platforms android
+tools/build-all.sh --version 0.2.0 --platforms linux --formats deb,rpm
+tools/build-all.sh --version 0.2.0 --linux-native  # Linux без docker
+tools/build-all.sh --version 0.2.0 --check         # перед сборкой analyze+test
+```
+
+Артефакты в `dist/<версия>/`:
+
+```
+jatare_0.2.0_amd64.deb
+jatare-0.2.0-5.x86_64.rpm
+jatare-0.2.0-5-x86_64.pkg.tar.zst
+Jatare-0.2.0-x86_64.AppImage
+jatare-0.2.0-5-android.apk
+*.sha256
+```
+
+Android собирается как `flutter build apk --release` (ABI `arm64-v8a` +
+`x86_64`). Пути к тулчейну (Flutter, Android SDK, JDK 21, Gradle/pub-кэши)
+берутся из переменных окружения с теми же значениями по умолчанию, что в
+«Окружении сборки» плана; их можно переопределить перед запуском.
+
 ## Патч Go: `CLOCK_BOOTTIME`
 
 Официальный клиент AmneziaWG патчит рантайм Go, заменяя `CLOCK_MONOTONIC` на
