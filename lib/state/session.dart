@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/jatare_api.dart';
 import '../api/models.dart';
 import 'token_storage.dart';
+import 'tunnel.dart';
 
 /// Хранилище токена устройства.
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
@@ -70,7 +71,17 @@ class SessionController extends AsyncNotifier<Session> {
   }
 
   /// Отзывает токен на сервере и локально.
+  ///
+  /// Перед выходом опускаем туннель: ключ отзывается, и оставлять поднятое
+  /// соединение с недействительным ключом нельзя — иначе устройство остаётся
+  /// под VPN уже без доступа.
   Future<void> signOut() async {
+    try {
+      await ref.read(tunnelControllerProvider.notifier).disconnect();
+    } catch (_) {
+      // Нативная сторона недоступна — всё равно выходим.
+    }
+
     final current = state.value;
     if (current is SessionSignedIn) {
       try {

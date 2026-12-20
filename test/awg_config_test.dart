@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jatare_app/api/models.dart';
 import 'package:jatare_app/tunnel/awg_config.dart';
+import 'package:jatare_app/tunnel/jatare_tunnel.dart';
 
 void main() {
   group('base64KeyToHex', () {
@@ -130,6 +131,25 @@ void main() {
         endpoint: 'h:1',
       );
       expect(config.isComplete, isTrue);
+    });
+  });
+
+  group('VpnConflict', () {
+    test('по умолчанию конфликтов нет', () {
+      const conflict = VpnConflict();
+      expect(conflict.otherVpnActive, isFalse);
+      expect(conflict.alwaysOnOtherApp, isFalse);
+      expect(conflict.hasConflict, isFalse);
+    });
+
+    test('активный чужой VPN — конфликт', () {
+      const conflict = VpnConflict(otherVpnActive: true);
+      expect(conflict.hasConflict, isTrue);
+    });
+
+    test('Always-on у другого приложения — конфликт', () {
+      const conflict = VpnConflict(alwaysOnOtherApp: true);
+      expect(conflict.hasConflict, isTrue);
     });
   });
 }

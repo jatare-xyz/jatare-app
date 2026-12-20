@@ -155,7 +155,11 @@ class _ConnectPanel extends ConsumerWidget {
             label: isUp ? 'Отключить' : 'Подключить',
             icon: isUp ? Icons.power_settings_new_rounded : Icons.bolt_rounded,
             loading: busy,
-            onPressed: busy ? null : () => controller.toggle(),
+            onPressed: busy
+                ? null
+                : () => isUp
+                    ? controller.disconnect()
+                    : _connect(context, ref),
           ),
           if (isUp) ...[
             const SizedBox(height: 18),
@@ -172,6 +176,56 @@ class _ConnectPanel extends ConsumerWidget {
         TunnelState.disconnecting => 'Отключаемся…',
         TunnelState.down => 'Не подключено',
       };
+
+  /// Подключает, предварительно предупредив о чужом VPN.
+  ///
+  /// Если в системе уже поднят другой VPN (в том числе в режиме «Always-on»),
+  /// наш туннель может не подняться или остаться без трафика. Показываем
+  /// понятное предупреждение; пользователь решает, продолжать ли.
+  Future<void> _connect(BuildContext context, WidgetRef ref) async {
+    final controller = ref.read(tunnelControllerProvider.notifier);
+    final conflict = await ref.read(tunnelProvider).vpnConflict();
+    if (!conflict.hasConflict) {
+      await controller.connect();
+      return;
+    }
+    if (!context.mounted) return;
+
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Обнаружен другой VPN'),
+        content: Text(_conflictMessage(conflict)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Всё равно подключить',
+              style: TextStyle(color: JatareColors.coral),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (proceed == true) {
+      await controller.connect();
+    }
+  }
+
+  String _conflictMessage(VpnConflict conflict) {
+    if (conflict.alwaysOnOtherApp) {
+      return 'В настройках системы выбран постоянный VPN (Always-on) для другого '
+          'приложения. Пока он включён, подключение может не работать. '
+          'Отключите его в настройках Android («Настройки» → «Сеть и интернет» → '
+          '«VPN»), затем попробуйте снова.';
+    }
+    return 'Сейчас включён VPN другого приложения. Android разрешает только один '
+        'активный VPN: при подключении наш заменит его. Продолжить?';
+  }
 }
 
 /// Кольцо-индикатор вокруг знака бренда.

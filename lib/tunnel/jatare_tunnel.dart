@@ -34,6 +34,27 @@ class TunnelStats {
       );
 }
 
+/// Состояние соседних VPN в системе.
+///
+/// Нужно, чтобы заранее предупредить пользователя: если чужой VPN включён в
+/// режиме «Always-on» (особенно с блокировкой соединений без VPN), наш туннель
+/// поднять не получится.
+class VpnConflict {
+  const VpnConflict({
+    this.otherVpnActive = false,
+    this.alwaysOnOtherApp = false,
+  });
+
+  /// Сейчас поднят VPN-интерфейс другого приложения.
+  final bool otherVpnActive;
+
+  /// В настройках системы выбран постоянный VPN другого приложения.
+  final bool alwaysOnOtherApp;
+
+  /// Есть ли что сообщать пользователю.
+  bool get hasConflict => otherVpnActive || alwaysOnOtherApp;
+}
+
 /// Мост к нативному AmneziaWG-туннелю (Android VpnService + amneziawg-go).
 ///
 /// На Android реализован в Kotlin (`TunnelPlugin`), общается через
@@ -58,6 +79,24 @@ class JatareTunnel {
   Future<bool> requestPermission() async {
     final granted = await _method.invokeMethod<bool>('requestPermission');
     return granted ?? false;
+  }
+
+  /// Состояние соседних VPN в системе: чужой активный и постоянный (Always-on).
+  ///
+  /// На не-Android и при недоступности нативной стороны возвращает пустое
+  /// значение: проверка — подсказка, а не блокировка.
+  Future<VpnConflict> vpnConflict() async {
+    try {
+      final map = await _method
+          .invokeMethod<Map<Object?, Object?>>('getVpnStatus');
+      if (map == null) return const VpnConflict();
+      return VpnConflict(
+        otherVpnActive: map['otherVpnActive'] as bool? ?? false,
+        alwaysOnOtherApp: map['alwaysOnOtherApp'] as bool? ?? false,
+      );
+    } catch (_) {
+      return const VpnConflict();
+    }
   }
 
   /// Поднимает туннель по разобранному конфигу.

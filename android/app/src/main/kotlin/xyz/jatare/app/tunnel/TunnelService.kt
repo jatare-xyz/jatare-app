@@ -38,6 +38,17 @@ class TunnelService : VpnService() {
         super.onDestroy()
     }
 
+    /**
+     * Вызывается системой, когда VPN-право отобрано — например, пользователь
+     * поднял другой VPN, и система деактивировала наш интерфейс. Гасим ядро и
+     * сообщаем UI, что туннель опущен (иначе приложение считало бы, что
+     * соединение живо, хотя трафик уже идёт мимо).
+     */
+    override fun onRevoke() {
+        TunnelManager.onServiceDestroyed()
+        super.onRevoke()
+    }
+
     /** Строитель VPN-интерфейса, как требует android.net.VpnService. */
     fun newBuilder(): Builder = Builder()
 

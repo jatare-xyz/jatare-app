@@ -180,15 +180,6 @@ class TunnelController extends Notifier<TunnelStatus> {
     }
   }
 
-  /// Переключает подключение.
-  Future<void> toggle() async {
-    if (state.isUp) {
-      await disconnect();
-    } else {
-      await connect();
-    }
-  }
-
   void _startStats() {
     _statsTimer?.cancel();
     _statsTimer = Timer.periodic(const Duration(seconds: 1), (_) async {

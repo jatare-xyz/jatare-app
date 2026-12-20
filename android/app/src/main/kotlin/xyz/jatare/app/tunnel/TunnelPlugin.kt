@@ -10,9 +10,13 @@ package xyz.jatare.app.tunnel
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.VpnService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -94,8 +98,58 @@ class TunnelPlugin :
             "getState" -> result.success(TunnelManager.state.wire)
             "getSessionName" -> result.success(TunnelManager.sessionName)
             "getStats" -> result.success(statsMap())
+            "getVpnStatus" -> result.success(vpnStatus())
             else -> result.notImplemented()
         }
+    }
+
+    /**
+     * Состояние соседних VPN в системе.
+     *
+     * Отдаём два признака:
+     *  - `otherVpnActive` — прямо сейчас поднят VPN-интерфейс другого
+     *    приложения. Так проявляется чужой VPN, в том числе включённый в
+     *    режиме «Always-on» (система держит его интерфейс постоянно);
+     *  - `alwaysOnOtherApp` — в настройках системы выбран постоянный VPN
+     *    (Always-on), и это не наше приложение. С таким соседством, особенно
+     *    с «блокировать соединения без VPN», наш туннель не поднимется.
+     *
+     * Свою сеть опознаём по владельцу (`ownerUid`): у VPN-интерфейса это UID
+     * приложения, которое его подняло.
+     */
+    private fun vpnStatus(): Map<String, Any> {
+        val myUid = context.applicationInfo.uid
+        return mapOf(
+            "otherVpnActive" to otherVpnActive(myUid),
+            "alwaysOnOtherApp" to alwaysOnOtherApp(),
+        )
+    }
+
+    private fun otherVpnActive(myUid: Int): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as? ConnectivityManager ?: return false
+        for (network in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(network) ?: continue
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+            // ownerUid есть с API 29; на более старых считаем чужой любой VPN.
+            val owner = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                caps.ownerUid
+            } else {
+                -1
+            }
+            if (owner != myUid) return true
+        }
+        return false
+    }
+
+    private fun alwaysOnOtherApp(): Boolean {
+        val alwaysOn = try {
+            Settings.Secure.getString(
+                context.contentResolver, "always_on_vpn_app")
+        } catch (_: Exception) {
+            null
+        }
+        return !alwaysOn.isNullOrEmpty() && alwaysOn != context.packageName
     }
 
     private fun requestPermission(result: MethodChannel.Result) {
