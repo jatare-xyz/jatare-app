@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -63,7 +65,11 @@ class ServersScreen extends ConsumerWidget {
                   server: server,
                   selected: isSelected,
                   onTap: () {
-                    ref.read(selectedServerProvider.notifier).select(server);
+                    unawaited(
+                      ref.read(selectedServerIdProvider.notifier).select(
+                            server.id,
+                          ),
+                    );
                     context.pop();
                   },
                   trailing: isSelected

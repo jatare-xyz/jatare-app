@@ -60,9 +60,6 @@ class HomeScreen extends ConsumerWidget {
             _ServerSelector(
               servers: servers,
               selected: selected,
-              onSelect: (server) {
-                ref.read(selectedServerProvider.notifier).select(server);
-              },
             ),
           ],
         ),
@@ -334,12 +331,10 @@ class _ServerSelector extends StatelessWidget {
   const _ServerSelector({
     required this.servers,
     required this.selected,
-    required this.onSelect,
   });
 
   final AsyncValue<List<VpnServer>> servers;
   final VpnServer? selected;
-  final ValueChanged<VpnServer> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -377,11 +372,9 @@ class _ServerSelector extends StatelessWidget {
                 ),
               );
             }
+            // `selected` уже разрешён в рекомендуемый (первый), если выбор
+            // не сделан, — здесь только показываем его.
             final current = selected ?? list.first;
-            // Автовыбор первого (рекомендуемого) при первой загрузке.
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (selected == null) onSelect(current);
-            });
             return ServerTile(server: current, onTap: () => context.push('/servers'));
           },
         ),

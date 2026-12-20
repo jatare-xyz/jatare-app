@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/jatare_api.dart';
 import '../api/models.dart';
+import 'server_storage.dart';
 import 'session.dart';
 
 /// Список доступных серверов. Рекомендуемый бэкенд отдаёт первым.
@@ -25,16 +28,60 @@ final plansProvider = FutureProvider.autoDispose<List<Plan>>((ref) async {
   return api.plans();
 });
 
-/// Выбранный сервер (для экрана подключения и списка).
-final selectedServerProvider =
-    NotifierProvider<SelectedServerController, VpnServer?>(
-  SelectedServerController.new,
+/// Хранилище выбранного сервера (между запусками приложения).
+final serverSelectionStorageProvider =
+    Provider<ServerSelectionStorage>((ref) => ServerSelectionStorage());
+
+/// Идентификатор выбранного сервера. Хранится между запусками: пользователь
+/// выбирает сервер один раз, и он не сбрасывается на рекомендуемый после
+/// перезапуска приложения.
+final selectedServerIdProvider =
+    NotifierProvider<SelectedServerIdController, int?>(
+  SelectedServerIdController.new,
 );
 
-/// Хранит выбранный сервер в памяти на время сессии.
-class SelectedServerController extends Notifier<VpnServer?> {
+/// Хранит выбранный сервер между запусками.
+///
+/// `null` — пользователь ещё не выбирал сервер (или выбор недоступен): тогда
+/// показываем рекомендуемый (первый в списке). Явный выбор сохраняется в
+/// защищённом хранилище и восстанавливается при следующем старте.
+class SelectedServerIdController extends Notifier<int?> {
   @override
-  VpnServer? build() => null;
+  int? build() {
+    unawaited(_restore());
+    return null;
+  }
 
-  void select(VpnServer server) => state = server;
+  Future<void> _restore() async {
+    final id = await ref.read(serverSelectionStorageProvider).read();
+    if (id != null) state = id;
+  }
+
+  /// Запоминает выбор пользователя и сохраняет его между запусками.
+  Future<void> select(int serverId) async {
+    state = serverId;
+    await ref.read(serverSelectionStorageProvider).write(serverId);
+  }
+}
+
+/// Выбранный сервер для экрана подключения и списка.
+///
+/// Если пользователь ничего не выбирал (или сохранённый сервер больше
+/// недоступен) — рекомендуемый, то есть первый в списке.
+final selectedServerProvider = Provider<VpnServer?>((ref) {
+  final servers = ref.watch(serversProvider).value ?? const <VpnServer>[];
+  final savedId = ref.watch(selectedServerIdProvider);
+  return resolveSelectedServer(servers, savedId);
+});
+
+/// Выбирает сервер из списка: сохранённый по идентификатору, иначе рекомендуемый
+/// (первый). Чистая функция — чтобы покрыть выбор тестами.
+VpnServer? resolveSelectedServer(List<VpnServer> servers, int? savedId) {
+  if (servers.isEmpty) return null;
+  if (savedId != null) {
+    for (final server in servers) {
+      if (server.id == savedId) return server;
+    }
+  }
+  return servers.first;
 }
