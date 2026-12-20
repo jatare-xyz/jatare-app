@@ -20,8 +20,8 @@ source "$HERE/common.sh"
 : "${DIST:?DIST не задан}"
 
 APPIMAGETOOL="${APPIMAGETOOL:-$(command -v appimagetool || true)}"
+CACHE="$PACKAGING_DIR/.cache"
 if [ -z "$APPIMAGETOOL" ]; then
-  CACHE="$PACKAGING_DIR/.cache"
   APPIMAGETOOL="$CACHE/appimagetool-x86_64.AppImage"
   if [ ! -x "$APPIMAGETOOL" ]; then
     need curl
@@ -32,6 +32,19 @@ if [ -z "$APPIMAGETOOL" ]; then
       "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
     chmod +x "$APPIMAGETOOL"
   fi
+fi
+
+# Рантайм AppImage (type2-runtime) скачиваем сами и передаём через
+# --runtime-file: иначе appimagetool тянет его в момент сборки, и при сбое сети
+# сборка падает. Можно задать готовый файл через APPIMAGE_RUNTIME_FILE.
+RUNTIME="${APPIMAGE_RUNTIME_FILE:-$CACHE/runtime-x86_64}"
+if [ ! -s "$RUNTIME" ]; then
+  need curl
+  mkdir -p "$CACHE"
+  echo "== загрузка рантайма AppImage =="
+  curl -fL --retry 3 \
+    -o "$RUNTIME" \
+    "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
 fi
 
 OUT="$DIST/Jatare-${VERSION}-x86_64.AppImage"
@@ -62,8 +75,10 @@ chmod 755 "$APPDIR/AppRun"
 
 echo "== сборка .AppImage =="
 # --appimage-extract-and-run: не требуем FUSE на сборочной машине.
+# --runtime-file: используем скачанный рантайм (см. выше).
 ARCH=x86_64 VERSION="$VERSION" \
-  "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$OUT"
+  "$APPIMAGETOOL" --appimage-extract-and-run \
+  --runtime-file "$RUNTIME" "$APPDIR" "$OUT"
 
 rm -rf "$APPDIR"
 write_sha256 "$OUT"
