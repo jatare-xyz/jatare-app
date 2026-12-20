@@ -39,9 +39,21 @@ enum _Method {
         _Method.vk => 'Подтвердите вход во ВКонтакте',
       };
 
-  String get waitingHint => switch (this) {
-        _Method.telegram => 'Нажмите «Start» в боте.',
-        _Method.vk => 'Нажмите «Начать» или отправьте боту сообщение.',
+  /// Что сделать пользователю в мессенджере. Telegram даёт кнопку «Start»,
+  /// поэтому достаточно одного действия; в ВК бот не может написать первым —
+  /// нужно, чтобы пользователь отправил сообщение сам.
+  List<String> get waitingSteps => switch (this) {
+        _Method.telegram => const ['Нажмите «Start» в боте.'],
+        _Method.vk => const [
+            'В диалоге с ботом отправьте любое сообщение — например, «Привет».',
+            'Бот подтвердит вход, и приложение войдёт само.',
+          ],
+      };
+
+  /// Подпись кнопки «открыть мессенджер снова».
+  String get reopenLabel => switch (this) {
+        _Method.telegram => 'Открыть Telegram снова',
+        _Method.vk => 'Открыть ВКонтакте снова',
       };
 
   String get openFailed => switch (this) {
@@ -61,6 +73,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
   Timer? _poll;
   int _secondsLeft = 0;
   String? _nonce;
+  String? _deepLink;
 
   @override
   void initState() {
@@ -85,6 +98,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
   }
 
   Future<void> _start(_Method method) async {
+    // Для ВК сначала объясняем, что нужно сделать в диалоге: бот не может
+    // написать первым, поэтому вход подтверждает сообщение от пользователя.
+    // Показываем до перехода в мессенджер — иначе подсказка не попадётся на
+    // глаза.
+    if (method == _Method.vk && !await _confirmVkInstructions()) {
+      return;
+    }
+
     setState(() {
       _phase = _Phase.waiting;
       _method = method;
@@ -97,6 +118,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
         _Method.vk => await _api.startVkAuth(),
       };
       _nonce = start.nonce;
+      _deepLink = start.deepLink;
 
       final opened = switch (method) {
         _Method.telegram => await _openTelegram(start.deepLink),
@@ -211,6 +233,66 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  /// Показывает инструкцию для входа через ВК и просит подтвердить готовность.
+  ///
+  /// Возвращает true, если пользователь согласился перейти в ВК. Бот в ВК не
+  /// может написать первым, поэтому единственный способ подтвердить вход —
+  /// отправить ему сообщение; объясняем это заранее.
+  Future<bool> _confirmVkInstructions() async {
+    final p = JatarePalette.of(context);
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Вход через ВКонтакте'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Откроется диалог с ботом Jatare. Чтобы подтвердить вход, '
+              'отправьте боту любое сообщение — например, «Привет».',
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Бот не может написать первым, поэтому ждём ваше сообщение.',
+              style: TextStyle(color: p.muted, fontSize: 13, height: 1.4),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Открыть ВКонтакте',
+              style: TextStyle(color: JatareColors.coral),
+            ),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  /// Открывает мессенджер заново по сохранённой ссылке входа.
+  ///
+  /// Нужно, если пользователь случайно закрыл мессенджер, не подтвердив вход,
+  /// или чтобы ещё раз показать, куда отправлять сообщение.
+  Future<void> _openAgain() async {
+    final link = _deepLink;
+    final method = _method;
+    if (link == null || method == null) return;
+    switch (method) {
+      case _Method.telegram:
+        await _openTelegram(link);
+      case _Method.vk:
+        await _openVk(link);
+    }
+  }
+
   void _fail(String message) {
     _poll?.cancel();
     if (!mounted) return;
@@ -227,64 +309,74 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
 
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              const Spacer(flex: 3),
-              const JatareLogo(markSize: 44),
-              const SizedBox(height: 28),
-              Text(
-                'VPN без лишнего шума',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.displayMedium,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 48).clamp(0, double.infinity),
               ),
-              const SizedBox(height: 14),
-              Text(
-                'Быстрый доступ к открытому интернету на протоколе '
-                'AmneziaWG. Войдите через Telegram или ВКонтакте — тот же '
-                'аккаунт, что и в боте.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: p.muted,
-                  fontSize: 15,
-                  height: 1.5,
-                ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const JatareLogo(markSize: 44),
+                  const SizedBox(height: 28),
+                  Text(
+                    'VPN без лишнего шума',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.displayMedium,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Быстрый доступ к открытому интернету на протоколе '
+                    'AmneziaWG. Войдите через Telegram или ВКонтакте — тот же '
+                    'аккаунт, что и в боте.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: p.muted,
+                      fontSize: 15,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  if (waiting && _method != null)
+                    _WaitingCard(
+                      method: _method!,
+                      secondsLeft: _secondsLeft,
+                      onReopen: _openAgain,
+                    ),
+                  if (_phase == _Phase.error && _error != null)
+                    _ErrorCard(message: _error!),
+                  const SizedBox(height: 16),
+                  JatareButton(
+                    label: waiting && _method == _Method.telegram
+                        ? 'Ожидаем подтверждение…'
+                        : _Method.telegram.label,
+                    icon: Icons.send_rounded,
+                    loading: waiting && _method == _Method.telegram,
+                    onPressed:
+                        waiting ? null : () => _start(_Method.telegram),
+                  ),
+                  const SizedBox(height: 12),
+                  JatareButton(
+                    label: waiting && _method == _Method.vk
+                        ? 'Ожидаем подтверждение…'
+                        : _Method.vk.label,
+                    icon: Icons.forum_rounded,
+                    variant: JatareButtonVariant.secondary,
+                    loading: waiting && _method == _Method.vk,
+                    onPressed: waiting ? null : () => _start(_Method.vk),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Нажимая «Войти», вы соглашаетесь с условиями сервиса '
+                    'jatare.xyz',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: p.muted, fontSize: 12, height: 1.4),
+                  ),
+                ],
               ),
-              const Spacer(flex: 4),
-              if (waiting && _method != null)
-                _WaitingCard(method: _method!, secondsLeft: _secondsLeft),
-              if (_phase == _Phase.error && _error != null)
-                _ErrorCard(message: _error!),
-              const SizedBox(height: 16),
-              JatareButton(
-                label: waiting && _method == _Method.telegram
-                    ? 'Ожидаем подтверждение…'
-                    : _Method.telegram.label,
-                icon: Icons.send_rounded,
-                loading: waiting && _method == _Method.telegram,
-                onPressed:
-                    waiting ? null : () => _start(_Method.telegram),
-              ),
-              const SizedBox(height: 12),
-              JatareButton(
-                label: waiting && _method == _Method.vk
-                    ? 'Ожидаем подтверждение…'
-                    : _Method.vk.label,
-                icon: Icons.forum_rounded,
-                variant: JatareButtonVariant.secondary,
-                loading: waiting && _method == _Method.vk,
-                onPressed: waiting ? null : () => _start(_Method.vk),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Нажимая «Войти», вы соглашаетесь с условиями сервиса '
-                'jatare.xyz',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: p.muted, fontSize: 12, height: 1.4),
-              ),
-              const Spacer(),
-            ],
+            ),
           ),
         ),
       ),
@@ -293,43 +385,111 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
 }
 
 class _WaitingCard extends StatelessWidget {
-  const _WaitingCard({required this.method, required this.secondsLeft});
+  const _WaitingCard({
+    required this.method,
+    required this.secondsLeft,
+    required this.onReopen,
+  });
 
   final _Method method;
   final int secondsLeft;
+  final VoidCallback onReopen;
 
   @override
   Widget build(BuildContext context) {
     final p = JatarePalette.of(context);
     final minutes = secondsLeft ~/ 60;
     return JatareCard(
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            method == _Method.telegram ? Icons.telegram : Icons.forum_rounded,
-            color: JatareColors.coral,
-            size: 26,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                method == _Method.telegram
+                    ? Icons.telegram
+                    : Icons.forum_rounded,
+                color: JatareColors.coral,
+                size: 26,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
                   method.waitingTitle,
                   style: const TextStyle(
                       fontWeight: FontWeight.w600, fontSize: 15),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  '${method.waitingHint} Ссылка действует ещё $minutes мин.',
-                  style: TextStyle(color: p.muted, fontSize: 13, height: 1.4),
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < method.waitingSteps.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _Step(
+              number: i + 1,
+              text: method.waitingSteps[i],
+              showNumber: method.waitingSteps.length > 1,
             ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            'Ссылка действует ещё $minutes мин.',
+            style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          JatareButton(
+            label: method.reopenLabel,
+            icon: Icons.open_in_new_rounded,
+            variant: JatareButtonVariant.secondary,
+            expand: false,
+            onPressed: onReopen,
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Шаг инструкции: номер в кружке и текст.
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.number,
+    required this.text,
+    this.showNumber = true,
+  });
+
+  final int number;
+  final String text;
+  final bool showNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = JatarePalette.of(context);
+    final style = TextStyle(color: p.text, fontSize: 13.5, height: 1.4);
+    if (!showNumber) {
+      return Text(text, style: style);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 20,
+          height: 20,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: p.tint, shape: BoxShape.circle),
+          child: Text(
+            '$number',
+            style: TextStyle(
+              color: p.onTint,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: style)),
+      ],
     );
   }
 }
