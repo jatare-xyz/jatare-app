@@ -93,6 +93,20 @@ void main() {
       expect(customer.vkUrl, 'https://vk.ru/id12345');
     });
 
+    test('разбирает ссылку на бота для покупки', () {
+      final customer = Customer.fromJson({
+        'id': 9,
+        'telegram_id': 123,
+        'bot_link': 'https://t.me/jatare_bot?start=tariffs',
+      });
+      expect(customer.botLink, 'https://t.me/jatare_bot?start=tariffs');
+    });
+
+    test('botLink пуст, если бэкенд не прислал', () {
+      final customer = Customer.fromJson({'id': 9});
+      expect(customer.botLink, isNull);
+    });
+
     test('разбирает даты и флаги', () {
       final customer = Customer.fromJson({
         'id': 5,

@@ -16,6 +16,7 @@ class Customer {
     this.telegramUsername,
     this.vkId,
     this.vkUrl,
+    this.botLink,
     this.device,
     this.registeredAt,
     this.usedTrial = false,
@@ -32,6 +33,11 @@ class Customer {
   final String? telegramUsername;
   final int? vkId;
   final String? vkUrl;
+
+  /// Ссылка на бота (Telegram или ВК), где оформляется подписка. Приходит с
+  /// бэкенда в зависимости от платформы аккаунта. `null` — неизвестна.
+  final String? botLink;
+
   final String? device;
   final DateTime? registeredAt;
   final bool usedTrial;
@@ -51,6 +57,7 @@ class Customer {
         telegramUsername: json['telegram_username'] as String?,
         vkId: (json['vk_id'] as num?)?.toInt(),
         vkUrl: json['vk_url'] as String?,
+        botLink: json['bot_link'] as String?,
         device: json['device'] as String?,
         registeredAt: _date(json['registered_at']),
         usedTrial: json['used_trial'] as bool? ?? false,

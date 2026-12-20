@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../api/models.dart';
+import '../bot_links.dart';
 import '../state/servers.dart';
 import '../state/session.dart';
 import '../theme/jatare_theme.dart';
@@ -179,20 +180,15 @@ class AccountScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                 ],
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: JatareButton(
-                    label: 'Продлить на сайте',
-                    icon: Icons.open_in_new_rounded,
-                    variant: JatareButtonVariant.secondary,
-                    onPressed: () => launchUrl(
-                      Uri.parse('https://jatare.xyz/'),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-                ),
               ],
             ),
+          ),
+          const SizedBox(height: 14),
+          JatareButton(
+            label: _renewLabel(customer),
+            icon: Icons.open_in_new_rounded,
+            variant: JatareButtonVariant.secondary,
+            onPressed: () => _openRenew(context, customer),
           ),
           const SizedBox(height: 28),
           JatareButton(
@@ -212,6 +208,33 @@ class AccountScreen extends ConsumerWidget {
     ];
     final local = date.toLocal();
     return '${local.day} ${months[local.month - 1]} ${local.year}';
+  }
+
+  /// Подпись кнопки покупки: ведём в бот той платформы, где клиент завёл аккаунт.
+  String _renewLabel(Customer? customer) {
+    if (customer?.telegramId != null) return 'Продлить в Telegram';
+    if (customer?.vkId != null) return 'Продлить во ВКонтакте';
+    return 'Продлить в боте';
+  }
+
+  /// Открывает бота, где оформляется подписка (ссылка приходит с бэкенда).
+  Future<void> _openRenew(BuildContext context, Customer? customer) async {
+    final link = customer?.botLink;
+    if (link == null || link.isEmpty) return;
+    final p = JatarePalette.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final opened = await openBotLink(link);
+    if (!opened) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Не удалось открыть бота. Установлен ли мессенджер?',
+            style: TextStyle(color: p.text),
+          ),
+          backgroundColor: p.card,
+        ),
+      );
+    }
   }
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
