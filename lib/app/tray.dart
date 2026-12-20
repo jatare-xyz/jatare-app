@@ -119,6 +119,7 @@ class DesktopTray {
   MenuItem? _toggleItem;
   MenuItem? _exitItem;
   final List<ListenerId> _listenerIds = [];
+  ProviderSubscription<TunnelStatus>? _stateSub;
 
   /// Установлен ли трей.
   bool get isReady => _ready;
@@ -150,7 +151,7 @@ class DesktopTray {
       _ready = true;
 
       // Реакция на изменения состояния туннеля.
-      container.listen<TunnelStatus>(
+      _stateSub = container.listen<TunnelStatus>(
         tunnelControllerProvider,
         (previous, next) {
           if (previous?.state != next.state) {
@@ -281,6 +282,8 @@ class DesktopTray {
     if (!_ready) return;
     _ready = false;
     try {
+      _stateSub?.close();
+      _stateSub = null;
       for (final id in _listenerIds) {
         _trayIcon?.removeListener(id);
       }
