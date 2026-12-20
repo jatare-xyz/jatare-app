@@ -10,6 +10,7 @@ import '../theme/jatare_logo.dart';
 import '../theme/jatare_theme.dart';
 import '../tunnel/jatare_tunnel.dart';
 import '../widgets/jatare_widgets.dart';
+import '../widgets/trial_offer.dart';
 
 /// Главный экран: состояние подключения, выбранный сервер, статистика.
 class HomeScreen extends ConsumerWidget {
@@ -38,6 +39,7 @@ class HomeScreen extends ConsumerWidget {
         color: JatareColors.coral,
         onRefresh: () async {
           ref.invalidate(serversProvider);
+          ref.invalidate(subscriptionProvider);
           await ref.read(sessionProvider.notifier).refreshProfile();
         },
         child: ListView(
@@ -52,6 +54,7 @@ class HomeScreen extends ConsumerWidget {
             _SubscriptionLine(
               isActive: customer?.hasActiveSubscription ?? false,
             ),
+            const TrialOfferCard(),
             const SizedBox(height: 24),
             _ConnectPanel(tunnel: tunnel),
             const SizedBox(height: 24),

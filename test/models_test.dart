@@ -99,13 +99,24 @@ void main() {
         'full_name': 'Тест',
         'telegram_id': 123,
         'used_trial': true,
+        'trial_available': false,
         'has_active_subscription': true,
         'active_until': '2026-12-31T23:59:59+00:00',
       });
       expect(customer.telegramId, 123);
       expect(customer.usedTrial, isTrue);
+      expect(customer.trialAvailable, isFalse);
       expect(customer.hasActiveSubscription, isTrue);
       expect(customer.activeUntil, isNotNull);
+    });
+
+    test('разбирает доступность бесплатного теста', () {
+      final customer = Customer.fromJson({
+        'id': 5,
+        'used_trial': false,
+        'trial_available': true,
+      });
+      expect(customer.trialAvailable, isTrue);
     });
   });
 
@@ -116,10 +127,52 @@ void main() {
         'active_until': '2026-01-01T00:00:00Z',
         'is_trial': true,
         'used_trial': true,
+        'trial_available': false,
       });
       expect(sub.isActive, isTrue);
       expect(sub.isTrial, isTrue);
       expect(sub.usedTrial, isTrue);
+      expect(sub.trialAvailable, isFalse);
+    });
+
+    test('trialAvailable по умолчанию false', () {
+      final sub = Subscription.fromJson({'is_active': false});
+      expect(sub.trialAvailable, isFalse);
+    });
+
+    test('разбирает доступность теста', () {
+      final sub = Subscription.fromJson({
+        'is_active': false,
+        'used_trial': false,
+        'trial_available': true,
+      });
+      expect(sub.trialAvailable, isTrue);
+    });
+  });
+
+  group('TrialResult', () {
+    test('разбирает ответ включения теста', () {
+      final result = TrialResult.fromJson({
+        'is_active': true,
+        'active_until': '2026-12-27T12:00:00+00:00',
+        'is_trial': true,
+        'used_trial': true,
+        'days': 7,
+        'trial_available': false,
+      });
+      expect(result.isActive, isTrue);
+      expect(result.activeUntil, isNotNull);
+      expect(result.isTrial, isTrue);
+      expect(result.usedTrial, isTrue);
+      expect(result.days, 7);
+      expect(result.trialAvailable, isFalse);
+    });
+
+    test('терпим к отсутствующим полям', () {
+      final result = TrialResult.fromJson(const {});
+      expect(result.isActive, isFalse);
+      expect(result.days, 0);
+      expect(result.activeUntil, isNull);
     });
   });
 

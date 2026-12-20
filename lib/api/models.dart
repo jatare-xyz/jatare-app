@@ -19,6 +19,7 @@ class Customer {
     this.device,
     this.registeredAt,
     this.usedTrial = false,
+    this.trialAvailable = false,
     this.hasActiveSubscription = false,
     this.activeUntil,
   });
@@ -34,6 +35,10 @@ class Customer {
   final String? device;
   final DateTime? registeredAt;
   final bool usedTrial;
+
+  /// Можно ли включить бесплатный тест (не использован и нет подписки).
+  final bool trialAvailable;
+
   final bool hasActiveSubscription;
   final DateTime? activeUntil;
 
@@ -49,6 +54,7 @@ class Customer {
         device: json['device'] as String?,
         registeredAt: _date(json['registered_at']),
         usedTrial: json['used_trial'] as bool? ?? false,
+        trialAvailable: json['trial_available'] as bool? ?? false,
         hasActiveSubscription:
             json['has_active_subscription'] as bool? ?? false,
         activeUntil: _date(json['active_until']),
@@ -81,6 +87,7 @@ class Subscription {
     this.activeUntil,
     this.isTrial = false,
     this.usedTrial = false,
+    this.trialAvailable = false,
   });
 
   final bool isActive;
@@ -88,11 +95,47 @@ class Subscription {
   final bool isTrial;
   final bool usedTrial;
 
+  /// Можно ли включить бесплатный тест (не использован и нет подписки).
+  final bool trialAvailable;
+
   factory Subscription.fromJson(Map<String, dynamic> json) => Subscription(
         isActive: json['is_active'] as bool? ?? false,
         activeUntil: _date(json['active_until']),
         isTrial: json['is_trial'] as bool? ?? false,
         usedTrial: json['used_trial'] as bool? ?? false,
+        trialAvailable: json['trial_available'] as bool? ?? false,
+      );
+}
+
+/// Результат включения бесплатного теста (`POST /trial`).
+class TrialResult {
+  const TrialResult({
+    required this.isActive,
+    this.activeUntil,
+    this.isTrial = false,
+    this.usedTrial = false,
+    this.days = 0,
+    this.trialAvailable = false,
+  });
+
+  final bool isActive;
+  final DateTime? activeUntil;
+  final bool isTrial;
+  final bool usedTrial;
+
+  /// Длительность теста в днях.
+  final int days;
+
+  /// Можно ли ещё включить тест (после включения — false).
+  final bool trialAvailable;
+
+  factory TrialResult.fromJson(Map<String, dynamic> json) => TrialResult(
+        isActive: json['is_active'] as bool? ?? false,
+        activeUntil: _date(json['active_until']),
+        isTrial: json['is_trial'] as bool? ?? false,
+        usedTrial: json['used_trial'] as bool? ?? false,
+        days: (json['days'] as num?)?.toInt() ?? 0,
+        trialAvailable: json['trial_available'] as bool? ?? false,
       );
 }
 

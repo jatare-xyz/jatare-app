@@ -152,6 +152,15 @@ class JatareApi {
     return Subscription.fromJson(await _get('/subscription'));
   }
 
+  /// Включает бесплатный тест (7 дней). Доступен один раз на клиента.
+  ///
+  /// При `403` бросает [ApiException] с `code` = `trial_used` (тест уже
+  /// использован) или `trial_active` (уже есть активная подписка).
+  Future<TrialResult> startTrial() async {
+    final json = await _post('/trial');
+    return TrialResult.fromJson(json);
+  }
+
   Future<List<Plan>> plans() async {
     final json = await _get('/plans', authorized: false);
     final list = json['plans'] as List<dynamic>? ?? const [];

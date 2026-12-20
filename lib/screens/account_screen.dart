@@ -6,6 +6,7 @@ import '../state/servers.dart';
 import '../state/session.dart';
 import '../theme/jatare_theme.dart';
 import '../widgets/jatare_widgets.dart';
+import '../widgets/trial_offer.dart';
 
 /// Экран аккаунта: профиль, подписка, тарифы, выход.
 class AccountScreen extends ConsumerWidget {
@@ -116,6 +117,7 @@ class AccountScreen extends ConsumerWidget {
               ),
             ),
           ),
+          const TrialOfferCard(),
           const SizedBox(height: 20),
           Text('Тарифы', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),
