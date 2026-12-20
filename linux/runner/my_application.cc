@@ -20,6 +20,31 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Workaround for a Flutter Linux/Wayland regression (flutter/flutter#197519):
+// when the window is hidden (e.g. to the tray) and shown again, GTK destroys
+// and recreates the toplevel's Wayland surface. Flutter's subsurface renderer
+// only rebuilds its subsurface on reallocation, so a window that returns at the
+// same size stays black. Queueing a resize of the view's leaf widgets from the
+// toplevel's "map-event" (which runs once the new surface exists) forces a
+// reallocation and the renderer recreates the subsurface.
+//
+// Fixed in the engine by flutter/flutter#197829; keep this until the pinned
+// Flutter includes it. Harmless on X11, where the OpenGL renderer is used.
+static void queue_resize_leaves(GtkWidget* widget, gpointer user_data) {
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget), queue_resize_leaves, nullptr);
+  } else {
+    gtk_widget_queue_resize(widget);
+  }
+}
+
+static gboolean window_map_cb(GtkWidget* window,
+                              GdkEvent* event,
+                              gpointer user_data) {
+  queue_resize_leaves(GTK_WIDGET(user_data), nullptr);
+  return FALSE;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -79,6 +104,9 @@ static void my_application_activate(GApplication* application) {
   // Requires the view to be realized so we can start rendering.
   g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
                            self);
+  // Перерисовывать содержимое при повторном показе окна (трей → окно), иначе
+  // на Wayland окно остаётся чёрным (flutter/flutter#197519).
+  g_signal_connect(window, "map-event", G_CALLBACK(window_map_cb), view);
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
