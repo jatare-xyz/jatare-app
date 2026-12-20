@@ -50,81 +50,111 @@ class _SplitTunnelScreenState extends ConsumerState<SplitTunnelScreen> {
             children: [
               if (tunnel.isUp) const _ReconnectBanner(),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                  children: [
-                    _ModeSelector(
-                      mode: split.mode,
-                      onChanged: (mode) =>
-                          ref.read(splitTunnelProvider.notifier).setMode(mode),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      _modeHint(split.mode),
-                      style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.4),
-                    ),
-                    if (split.config.isEmptyInclude) ...[
-                      const SizedBox(height: 12),
-                      _WarningCard(
-                        text: 'Не выбрано ни одного приложения. Пока список пуст, '
-                            'через VPN пойдёт весь трафик — как будто режим выключен. '
-                            'Добавьте хотя бы одно приложение.',
-                      ),
-                    ],
-                    if (split.mode != SplitTunnelMode.off) ...[
-                      const SizedBox(height: 20),
-                      _ListHeader(
-                        total: filtered.length,
-                        selected: split.selected.length,
-                        showSystem: _showSystem,
-                        onShowSystemChanged: (value) =>
-                            setState(() => _showSystem = value),
-                        onClear: split.selected.isEmpty
-                            ? null
-                            : () =>
-                                ref.read(splitTunnelProvider.notifier).clear(),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _searchController,
-                        onChanged: (value) => setState(() => _query = value),
-                        decoration: InputDecoration(
-                          hintText: 'Поиск приложения',
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          filled: true,
-                          fillColor: p.card,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide(color: p.line),
+                child: CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      sliver: SliverList.list(
+                        children: [
+                          _ModeSelector(
+                            mode: split.mode,
+                            onChanged: (mode) => ref
+                                .read(splitTunnelProvider.notifier)
+                                .setMode(mode),
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide(color: p.line),
+                          const SizedBox(height: 14),
+                          Text(
+                            _modeHint(split.mode),
+                            style: TextStyle(
+                              color: p.muted,
+                              fontSize: 13.5,
+                              height: 1.4,
+                            ),
                           ),
-                        ),
+                          if (split.config.isEmptyInclude) ...[
+                            const SizedBox(height: 12),
+                            const _WarningCard(
+                              text: 'Не выбрано ни одного приложения. Пока список '
+                                  'пуст, через VPN пойдёт весь трафик — как будто '
+                                  'режим выключен. Добавьте хотя бы одно приложение.',
+                            ),
+                          ],
+                          if (split.mode != SplitTunnelMode.off) ...[
+                            const SizedBox(height: 20),
+                            _ListHeader(
+                              total: filtered.length,
+                              selected: split.selected.length,
+                              showSystem: _showSystem,
+                              onShowSystemChanged: (value) =>
+                                  setState(() => _showSystem = value),
+                              onClear: split.selected.isEmpty
+                                  ? null
+                                  : () => ref
+                                      .read(splitTunnelProvider.notifier)
+                                      .clear(),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _searchController,
+                              onChanged: (value) =>
+                                  setState(() => _query = value),
+                              decoration: InputDecoration(
+                                hintText: 'Поиск приложения',
+                                prefixIcon: const Icon(Icons.search_rounded),
+                                filled: true,
+                                fillColor: p.card,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(color: p.line),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(color: p.line),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
                       ),
-                      const SizedBox(height: 12),
+                    ),
+                    if (split.mode != SplitTunnelMode.off)
                       if (filtered.isEmpty)
-                        Padding(
+                        SliverPadding(
                           padding: const EdgeInsets.symmetric(vertical: 24),
-                          child: Text(
-                            'Ничего не найдено',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: p.muted),
+                          sliver: SliverToBoxAdapter(
+                            child: Text(
+                              'Ничего не найдено',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: p.muted),
+                            ),
                           ),
                         )
                       else
-                        for (final app in filtered) ...[
-                          _AppTile(
-                            app: app,
-                            selected: split.selected.contains(app.packageName),
-                            onToggle: () => ref
-                                .read(splitTunnelProvider.notifier)
-                                .toggle(app.packageName),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                          sliver: SliverList.separated(
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final app = filtered[index];
+                              return _AppTile(
+                                app: app,
+                                selected:
+                                    split.selected.contains(app.packageName),
+                                onToggle: () => ref
+                                    .read(splitTunnelProvider.notifier)
+                                    .toggle(app.packageName),
+                              );
+                            },
                           ),
-                          const SizedBox(height: 8),
-                        ],
-                    ],
+                        )
+                    else
+                      const SliverPadding(
+                        padding: EdgeInsets.only(bottom: 32),
+                        sliver: SliverToBoxAdapter(child: SizedBox.shrink()),
+                      ),
                   ],
                 ),
               ),
