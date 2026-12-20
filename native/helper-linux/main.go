@@ -2,16 +2,29 @@
  *
  * Jatare: привилегированный помощник для Linux.
  *
- * Запускается непривилегированным приложением через `pkexec` (polkit) и
- * держит единственный туннель AmneziaWG: создаёт TUN-устройство, настраивает
- * адрес, маршруты и DNS, поднимает ядро amneziawg-go. Общается с приложением
- * по stdin/stdout построчно JSON-командами.
+ * Два режима работы:
+ *
+ *  1. `daemon` — основной. Запускается системным сервисом systemd
+ *     (jatare-helper.service, root), живёт постоянно и слушает Unix-сокет
+ *     /run/jatare/tunnel.sock. GUI подключается к сокету от имени
+ *     пользователя; доступ проверяется по SO_PEERCRED (см. daemon.go).
+ *
+ *  2. Без подкоманды — старый режим stdin/stdout: helper запускается
+ *     непривилегированным приложением через `pkexec` (polkit). Это fallback
+ *     для систем без systemd. Общается с приложением построчно JSON-командами
+ *     и живёт, пока открыт stdin: если приложение упало — helper получает EOF
+ *     и сворачивает туннель.
+ *
+ * В обоих режимах helper держит единственный туннель AmneziaWG: создаёт
+ * TUN-устройство, настраивает адрес, маршруты и DNS, поднимает ядро
+ * amneziawg-go.
  *
  * Почему отдельный процесс, а не cgo внутри Flutter: приложению root не нужен
  * (GUI и хранилище токена должны работать от пользователя), а TUN и маршруты
- * требуют CAP_NET_ADMIN. Помощник поднимается один раз за сессию и живёт, пока
- * открыт его stdin: если приложение упало — помощник получает EOF и всё
- * сворачивает.
+ * требуют CAP_NET_ADMIN.
+ *
+ * Установка (см. install.go): `install-helper` (AppImage — кладёт helper,
+ * политику и systemd-юнит) и `install-service` (пакеты — только юнит).
  */
 
 package main
@@ -24,7 +37,6 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -44,23 +56,25 @@ var polkitPolicy []byte
 
 // request — команда от приложения.
 type request struct {
-	Cmd       string   `json:"cmd"`
-	IfName    string   `json:"ifname"`
-	Config    string   `json:"config"`
-	Addresses []string `json:"addresses"`
-	DNS       []string `json:"dns"`
-	Routes    []string `json:"routes"`
-	MTU       int      `json:"mtu"`
+	Cmd         string   `json:"cmd"`
+	IfName      string   `json:"ifname"`
+	Config      string   `json:"config"`
+	Addresses   []string `json:"addresses"`
+	DNS         []string `json:"dns"`
+	Routes      []string `json:"routes"`
+	MTU         int      `json:"mtu"`
+	SessionName string   `json:"sessionName"`
 }
 
 // response — ответ помощника.
 type response struct {
-	OK               bool   `json:"ok"`
-	Error            string `json:"error,omitempty"`
-	State            string `json:"state,omitempty"`
-	RxBytes          int64  `json:"rxBytes,omitempty"`
-	TxBytes          int64  `json:"txBytes,omitempty"`
-	LastHandshakeMs  int64  `json:"lastHandshakeMs,omitempty"`
+	OK              bool   `json:"ok"`
+	Error           string `json:"error,omitempty"`
+	State           string `json:"state,omitempty"`
+	SessionName     string `json:"sessionName,omitempty"`
+	RxBytes         int64  `json:"rxBytes,omitempty"`
+	TxBytes         int64  `json:"txBytes,omitempty"`
+	LastHandshakeMs int64  `json:"lastHandshakeMs,omitempty"`
 }
 
 const (
@@ -86,14 +100,22 @@ type tunnel struct {
 	dev    *device.Device
 	tunDev tun.Device
 
-	table    int
-	haveV4   bool
-	haveV6   bool
-	dnsSet   bool
+	// sessionName — подпись сервера, переданная GUI при `up`. Нужна, чтобы
+	// после перезапуска GUI (а демон продолжает жить) восстановить подпись
+	// активного сервера — иначе UI показал бы «Не подключено» без названия.
+	sessionName string
+
+	table  int
+	haveV4 bool
+	haveV6 bool
+	dnsSet bool
 }
 
 // run выполняет команду `ip` (или другую) и возвращает объединённый вывод.
 func run(name string, args ...string) (string, error) {
+	if name == "" {
+		return "", fmt.Errorf("команда не найдена")
+	}
 	cmd := exec.Command(name, args...)
 	out, err := cmd.CombinedOutput()
 	text := strings.TrimSpace(string(out))
@@ -189,6 +211,7 @@ func (t *tunnel) up(req *request) error {
 	t.dev = dev
 	t.tunDev = tunDev
 	t.ifName = realName
+	t.sessionName = req.SessionName
 	t.table = table
 	t.haveV4 = haveV4
 	t.haveV6 = haveV6
@@ -353,6 +376,7 @@ func (t *tunnel) downLocked() {
 	t.table = 0
 	t.haveV4 = false
 	t.haveV6 = false
+	t.sessionName = ""
 }
 
 func (t *tunnel) removeDefaultRoute(proto, ifName string) {
@@ -443,74 +467,46 @@ func (t *tunnel) state() string {
 	return "up"
 }
 
-// installSelf устанавливает helper и polkit-политику в системные каталоги.
-// Запускается через pkexec (уже от root) при первом старте AppImage: сам
-// AppImage живёт по временному пути, а pkexec требует стабильный путь для
-// аннотации exec.path в политике. Пакеты (.deb/.rpm/pacman) кладут helper туда
-// же напрямую, поэтому в них эта команда не нужна.
-func installSelf() error {
-	if os.Geteuid() != 0 {
-		return fmt.Errorf("нужны права root")
+// session возвращает подпись активного сервера (пусто, если туннель опущен).
+func (t *tunnel) session() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.dev == nil {
+		return ""
 	}
-	self, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("не удалось определить путь к себе: %w", err)
-	}
-
-	target := filepath.Join(installDir, helperName)
-	if err := os.MkdirAll(installDir, 0o755); err != nil {
-		return fmt.Errorf("каталог %s: %w", installDir, err)
-	}
-
-	// Копируем себя (а не создаём симлинк): pkexec должен видеть обычный файл,
-	// которым не владеет непривилегированный пользователь. Пишем во временный
-	// файл и переименовываем — так замена не падает с «text file busy», даже
-	// если helper запущен из целевого пути (пакетная установка).
-	data, err := os.ReadFile(self)
-	if err != nil {
-		return fmt.Errorf("чтение helper'а: %w", err)
-	}
-	tmp := target + ".new"
-	if err := os.WriteFile(tmp, data, installMode); err != nil {
-		return fmt.Errorf("запись %s: %w", tmp, err)
-	}
-	if err := os.Chmod(tmp, installMode); err != nil {
-		return fmt.Errorf("chmod %s: %w", tmp, err)
-	}
-	if err := os.Chown(tmp, 0, 0); err != nil {
-		return fmt.Errorf("chown %s: %w", tmp, err)
-	}
-	if err := os.Rename(tmp, target); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("переименование в %s: %w", target, err)
-	}
-
-	if err := os.MkdirAll(policyDir, 0o755); err != nil {
-		return fmt.Errorf("каталог %s: %w", policyDir, err)
-	}
-	policyPath := filepath.Join(policyDir, policyName)
-	if err := os.WriteFile(policyPath, polkitPolicy, 0o644); err != nil {
-		return fmt.Errorf("запись %s: %w", policyPath, err)
-	}
-	if err := os.Chmod(policyPath, 0o644); err != nil {
-		return fmt.Errorf("chmod %s: %w", policyPath, err)
-	}
-
-	fmt.Printf("helper установлен: %s\n", target)
-	fmt.Printf("политика установлена: %s\n", policyPath)
-	return nil
+	return t.sessionName
 }
 
+// installSelf и installServiceOnly живут в install.go.
+
 func main() {
-	// Подкоманда самоустановки (AppImage): кладём helper и политику в систему.
-	if len(os.Args) > 1 && os.Args[1] == "install-helper" {
-		if err := installSelf(); err != nil {
-			fmt.Fprintf(os.Stderr, "install-helper: %v\n", err)
-			os.Exit(1)
+	// Подкоманды управления.
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "daemon":
+			if err := runDaemon(); err != nil {
+				fmt.Fprintf(os.Stderr, "daemon: %v\n", err)
+				os.Exit(1)
+			}
+			return
+		case "install-helper":
+			// Самоустановка (AppImage): helper + политика + systemd-сервис.
+			if err := installSelf(); err != nil {
+				fmt.Fprintf(os.Stderr, "install-helper: %v\n", err)
+				os.Exit(1)
+			}
+			return
+		case "install-service":
+			// Для пакетов: только systemd-юнит и включение сервиса.
+			if err := installServiceOnly(); err != nil {
+				fmt.Fprintf(os.Stderr, "install-service: %v\n", err)
+				os.Exit(1)
+			}
+			return
 		}
-		return
 	}
 
+	// Старый режим stdin/stdout (fallback через pkexec).
 	// Игнорируем SIGINT/SIGTERM — ими управляет только родитель (через EOF).
 	signal.Ignore(syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 
@@ -546,7 +542,7 @@ func main() {
 				reply(response{OK: false, Error: err.Error()})
 				continue
 			}
-			reply(response{OK: true, State: "up"})
+			reply(response{OK: true, State: "up", SessionName: t.session()})
 		case "down":
 			t.down()
 			reply(response{OK: true, State: "down"})
@@ -554,7 +550,7 @@ func main() {
 			rx, tx, hs := t.stats()
 			reply(response{OK: true, RxBytes: rx, TxBytes: tx, LastHandshakeMs: hs})
 		case "state":
-			reply(response{OK: true, State: t.state()})
+			reply(response{OK: true, State: t.state(), SessionName: t.session()})
 		case "quit":
 			t.down()
 			reply(response{OK: true})

@@ -74,4 +74,13 @@ mkdir -p "$LINUX_RES"
 render "$BRAND/app_icon.svg" 512 "$LINUX_RES/app_icon.png"
 echo "  linux/runner/resources/app_icon.png"
 
+echo "== значки трея =="
+TRAY="$ROOT/assets/tray"
+mkdir -p "$TRAY"
+# Размер 64×64 — с запасом под масштабирование панелью (22–24 px обычно).
+render "$BRAND/tray_off.svg" 64 "$TRAY/tray_off.png"
+render "$BRAND/tray_on.svg" 64 "$TRAY/tray_on.png"
+render "$BRAND/tray_busy.svg" 64 "$TRAY/tray_busy.png"
+echo "  assets/tray/tray_{off,on,busy}.png"
+
 echo "== готово =="

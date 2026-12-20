@@ -28,14 +28,19 @@ LICENSE_ID="${LICENSE_ID:-proprietary}"
 
 # Зависимости: GTK 3, libsecret (хранилище токена), polkit (pkexec для туннеля),
 # iproute2 (helper вызывает `ip`). Для deb имена другие — см. make-deb.sh.
-RPM_DEPS="gtk3 libsecret polkit iproute2"
-PACMAN_DEPS="gtk3 libsecret polkit iproute2"
-DEB_DEPS="libgtk-3-0, libsecret-1-0, policykit-1, iproute2"
+# Зависимости: GTK 3, libsecret (хранилище токена), polkit (pkexec для
+# туннеля), iproute2 (helper вызывает `ip`), systemd (постоянный демон
+# туннеля). Для deb имена другие — см. make-deb.sh. libx11/libxi нужны
+# плагинам трея на рантайме (обычно уже есть).
+RPM_DEPS="gtk3 libsecret polkit iproute2 systemd libX11 libXi"
+PACMAN_DEPS="gtk3 libsecret polkit iproute2 systemd libx11 libxi"
+DEB_DEPS="libgtk-3-0, libsecret-1-0, policykit-1, iproute2, systemd, libx11-6, libxi6"
 
 # Каталоги установки (те же, что знает приложение и polkit-политика).
 INSTALL_PREFIX="/opt/jatare"
 HELPER_DIR="/usr/lib/jatare"
 POLICY_DIR="/usr/share/polkit-1/actions"
+SYSTEMD_UNIT_DIR="/usr/lib/systemd/system"
 DESKTOP_DIR="/usr/share/applications"
 METainfo_DIR="/usr/share/metainfo"
 ICON_SIZES=(16 24 32 48 64 128 256 512)
@@ -90,6 +95,12 @@ build_staging() {
   mkdir -p "$staging$HELPER_DIR"
   cp -a "$ROOT/native/helper-linux/jatare-helper" "$staging$HELPER_DIR/jatare-helper"
   chmod 755 "$staging$HELPER_DIR/jatare-helper"
+
+  # systemd-юнит демона туннеля (постоянный сервис от root).
+  mkdir -p "$staging$SYSTEMD_UNIT_DIR"
+  cp "$ROOT/native/helper-linux/jatare-helper.service" \
+    "$staging$SYSTEMD_UNIT_DIR/jatare-helper.service"
+  chmod 644 "$staging$SYSTEMD_UNIT_DIR/jatare-helper.service"
 
   # Симлинк команды в PATH.
   mkdir -p "$staging/usr/bin"

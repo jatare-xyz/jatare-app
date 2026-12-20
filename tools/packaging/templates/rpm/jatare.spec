@@ -13,6 +13,13 @@ Requires:       gtk3
 Requires:       libsecret
 Requires:       polkit
 Requires:       iproute2
+# Постоянный демон туннеля — systemd-сервис.
+Requires:       systemd
+Requires:       libX11
+Requires:       libXi
+
+Requires(post): systemd
+Requires(preun): systemd
 
 # Не тянем системные зависимости автоматически из бандленных библиотек
 # (движок Flutter, плагины) — они приватные.
@@ -37,10 +44,30 @@ cp -a %{_jatare_staging}/. %{buildroot}/
 /opt/jatare
 /usr/bin/jatare
 /usr/lib/jatare
+/usr/lib/systemd/system/jatare-helper.service
 /usr/share/applications/xyz.jatare.jatare_app.desktop
 /usr/share/metainfo/xyz.jatare.jatare_app.metainfo.xml
 /usr/share/icons/hicolor/*/apps/jatare.png
 /usr/share/icons/hicolor/scalable/apps/jatare.svg
+
+%post
+# Разрешаем установившему пользователю доступ к демону туннеля.
+if [ -n "$SUDO_UID" ] && [ "$SUDO_UID" != "0" ]; then
+  mkdir -p /etc/jatare
+  touch /etc/jatare/allowed-uids
+  grep -qx "$SUDO_UID" /etc/jatare/allowed-uids || echo "$SUDO_UID" >> /etc/jatare/allowed-uids
+  chmod 644 /etc/jatare/allowed-uids
+fi
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl daemon-reload >/dev/null 2>&1 || :
+  systemctl enable --now jatare-helper.service >/dev/null 2>&1 || :
+fi
+
+%preun
+if [ "$1" = 0 ] && command -v systemctl >/dev/null 2>&1; then
+  systemctl stop jatare-helper.service >/dev/null 2>&1 || :
+  systemctl disable jatare-helper.service >/dev/null 2>&1 || :
+fi
 
 %changelog
 * Sun Dec 20 2026 @MAINTAINER@ <@MAINTAINER_EMAIL@> - @VERSION@-@BUILD@

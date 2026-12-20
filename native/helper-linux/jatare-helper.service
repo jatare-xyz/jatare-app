@@ -1,0 +1,18 @@
+[Unit]
+Description=Jatare VPN tunnel helper
+Documentation=https://jatare.xyz
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/jatare/jatare-helper daemon
+Restart=on-failure
+RuntimeDirectory=jatare
+RuntimeDirectoryMode=0755
+# Сокет /run/jatare/tunnel.sock доступен всем на подключение (0666); доступ
+# решает сам демон по SO_PEERCRED (список UID в /etc/jatare/allowed-uids).
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

@@ -15,8 +15,12 @@ VPN-клиент сервиса [jatare.xyz](https://jatare.xyz) на прото
 - **Список серверов.** Флаги, каскады, статус доступности, рекомендуемый
   сервер первым.
 - **Подключение.** Нативное ядро `amneziawg-go`: на Android — через
-  `VpnService`, на Linux — через привилегированный helper (pkexec).
-  Статистика трафика и рукопожатия.
+  `VpnService`, на Linux — через постоянный привилегированный helper-демон
+  (systemd-сервис). Статистика трафика и рукопожатия.
+- **Трей (Linux).** Значок в трее показывает состояние и меняется на лету;
+  меню — «Показать окно», «Подключить»/«Отключить», «Выход». Закрытие окна
+  сворачивает приложение в трей, а туннель продолжает работать (его держит
+  демон).
 - **Аккаунт.** Профиль, состояние подписки, тарифы, выход.
 - **ОС устройства.** Приложение сообщает свою операционную систему (`android`,
   `linux`) при входе и отдельным запросом — за клиентом хранится список всех ОС,
@@ -27,15 +31,16 @@ VPN-клиент сервиса [jatare.xyz](https://jatare.xyz) на прото
 ```
 Flutter (UI, состояние)              lib/
   │ MethodChannel / EventChannel (Android)
-  │ stdin/stdout JSON (Linux)          lib/tunnel/
+  │ Unix-сокет JSON (Linux)             lib/tunnel/
   ▼
 Нативный слой
   Android (Kotlin)                     android/app/src/main/kotlin/xyz/jatare/app/
     VpnService + foreground-сервис     tunnel/TunnelService.kt
     управление туннелем                tunnel/TunnelManager.kt
     мост во Flutter                    tunnel/TunnelPlugin.kt
-  Linux (Go, helper)                   native/helper-linux/
-    TUN + маршруты + DNS под root      jatare-helper (запускается через pkexec)
+  Linux (Go, демон)                    native/helper-linux/
+    systemd-сервис jatare-helper       TUN + маршруты + DNS под root
+    сокет /run/jatare/tunnel.sock      доступ по SO_PEERCRED
   │ JNI (Android)
   ▼
 Ядро AmneziaWG (Go, c-shared)          native/libwg-go/
@@ -43,7 +48,8 @@ Flutter (UI, состояние)              lib/
 ```
 
 Стек Flutter: Riverpod (состояние), go_router (навигация),
-flutter_secure_storage (токен), http (API).
+flutter_secure_storage (токен), http (API), tray_manager + window_manager
+(трей и сворачивание окна на Linux), dbus (проверка хоста трея).
 
 Сервер: Django REST Framework, `/api/v1/` в репозитории `jatare`.
 Документация API — <https://jatare.xyz/api/docs/>.
@@ -117,21 +123,32 @@ tools/build-all.sh --version 0.2.0 --check         # перед сборкой a
 
 На десктопе TUN-устройство и настройка маршрутов требуют прав root, поэтому
 туннель вынесен в отдельный привилегированный helper (`native/helper-linux`).
-Приложение запускает его через `pkexec` (polkit): пользователь один раз
-подтверждает запрос, после чего helper держит туннель и общается с приложением
-по stdin/stdout JSON-командами. GUI и хранилище токена при этом работают от
-обычного пользователя. Если приложение закрыть, helper получит EOF и свернёт
-туннель.
+Основной режим — **постоянный демон**: helper запущен системным сервисом
+systemd (`jatare-helper.service`, root) и слушает Unix-сокет
+`/run/jatare/tunnel.sock`. Приложение (GUI) подключается к сокету от имени
+пользователя — **пароль не спрашивается**. Доступ решает сам демон по
+`SO_PEERCRED`: UID подключающегося сверяется со списком разрешённых
+(`/etc/jatare/allowed-uids`, пишется при установке).
+
+Так закрытие окна **не** роняет туннель — демон продолжает его держать, а
+приложение сворачивается в трей. «Выход» в трее опускает туннель и завершает
+GUI; при логауте туннель тоже опускается (подписка на logind D-Bus).
+
+Если systemd нет — приложение откатывается на старый путь: запускает helper
+через `pkexec` (пароль), туннель живёт, пока открыто приложение.
 
 ```bash
 tools/build-helper-linux.sh          # собрать helper (нужен Go)
 flutter build linux --release        # собрать приложение
+sudo tools/install-linux.sh          # системная установка (сервис + политика)
 ./build/linux/x64/release/bundle/jatare_app
 ```
 
 Требуется установленный polkit (`pkexec`) и запущенный агент аутентификации
-(GNOME/KDE и т. п.). DNS настраивается через `systemd-resolved` (`resolvectl`)
-или `resolvconf`, если он есть.
+(GNOME/KDE и т. п.) — для fallback-пути и разовой установки. DNS настраивается
+через `systemd-resolved` (`resolvectl`) или `resolvconf`, если он есть. Трей —
+StatusNotifierItem по D-Bus; если хоста нет (GNOME без расширения AppIndicator),
+приложение работает без трея, а закрытие окна завершает процесс.
 
 ### Иконки и сплэш
 
@@ -151,7 +168,7 @@ tools/build-icons.sh   # требуется rsvg-convert
 ```
 lib/
   api/         клиент REST API и модели
-  app/         роутер
+  app/         роутер, трей, жизненный цикл окна
   screens/     экраны (вход, главный, серверы, аккаунт)
   state/       провайдеры Riverpod (сессия, серверы, туннель)
   theme/       фирменный стиль, логотип
@@ -159,12 +176,13 @@ lib/
   widgets/     переиспользуемые элементы (кнопки, карточки, метки)
 assets/
   brand/       исходные SVG знака, иконок и сплэша
+  tray/        значки трея (генерируются tools/build-icons.sh)
   fonts/       шрифты Inter и Inter Display
 android/       нативный слой Android (Kotlin) и Gradle-проект
 linux/         обвязка Flutter для Linux (GTK, CMake)
 native/
   libwg-go/      ядро amneziawg-go (Go) и JNI-прослойка (Android)
-  helper-linux/  привилегированный helper туннеля (Go, Linux)
+  helper-linux/  привилегированный helper/демон туннеля (Go, Linux)
 tools/         сборка нативных компонентов и иконок
   build-linux.sh   упаковка Linux в .deb/.rpm/pacman/AppImage
   build-all.sh     сборка всех платформ (Linux + Android) в dist/

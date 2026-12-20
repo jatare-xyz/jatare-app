@@ -16,8 +16,9 @@ pkgdesc="VPN-клиент Jatare на протоколе AmneziaWG"
 arch=('x86_64')
 url="https://jatare.xyz"
 license=('custom:proprietary')
-depends=('gtk3' 'libsecret' 'polkit' 'iproute2')
+depends=('gtk3' 'libsecret' 'polkit' 'iproute2' 'systemd' 'libx11' 'libxi')
 makedepends=('clang' 'cmake' 'ninja' 'pkgconf' 'flutter' 'git' 'librsvg' 'go')
+install=jatare.install
 source=("$pkgname-$pkgver.tar.gz::https://github.com/aperechnev/jatare-app/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
@@ -42,6 +43,8 @@ package() {
     "$pkgdir/usr/lib/jatare/jatare-helper"
   install -Dm644 native/helper-linux/xyz.jatare.tunnel.policy \
     "$pkgdir/usr/share/polkit-1/actions/xyz.jatare.tunnel.policy"
+  install -Dm644 native/helper-linux/jatare-helper.service \
+    "$pkgdir/usr/lib/systemd/system/jatare-helper.service"
 
   install -d "$pkgdir/usr/bin"
   ln -s /opt/jatare/jatare_app "$pkgdir/usr/bin/jatare"

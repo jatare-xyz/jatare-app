@@ -7,8 +7,9 @@
 - **Android** — ядро собирается как C-разделяемая библиотека (`c-shared`) и
   подключается к Kotlin через JNI (см. ниже).
 - **Linux** — ядро встраивается в отдельный привилегированный helper
-  (`native/helper-linux`), который приложение запускает через `pkexec` и
-  общается с ним по stdin/stdout (см. «Helper для Linux»).
+  (`native/helper-linux`). Основной режим — постоянный systemd-сервис-демон,
+  который слушает Unix-сокет и принимает команды от GUI (см. «Helper для
+  Linux»); есть и старый режим через `pkexec` (fallback).
 
 ## Android: `libwg-go.so`
 
@@ -42,6 +43,21 @@ tools/build-helper-linux.sh arm64    # явно
 Результат — `native/helper-linux/jatare-helper`; `flutter build linux` кладёт
 его в бандл рядом с приложением (см. `linux/CMakeLists.txt`). Установка на
 систему — `tools/install-linux.sh` (требует root).
+
+### Режимы helper'а
+
+- `jatare-helper daemon` — постоянный демон: слушает
+  `/run/jatare/tunnel.sock`, пускает по `SO_PEERCRED` (список разрешённых UID в
+  `/etc/jatare/allowed-uids`), опускает туннель на логаут/выключение (logind
+  D-Bus). Запускается systemd-сервисом `jatare-helper.service`.
+- без подкоманды — старый режим stdin/stdout через `pkexec` (fallback без
+  systemd).
+- `install-helper` — самоустановка (AppImage): helper + политика + юнит +
+  сервис.
+- `install-service` — для пакетов: только юнит и включение сервиса.
+
+Тесты: `go test ./...` в `native/helper-linux` (протокол демона, доступ по UID).
+Go-модуль требует `github.com/godbus/dbus/v5`.
 
 ## Упаковка Linux в пакеты
 

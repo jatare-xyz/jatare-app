@@ -47,6 +47,30 @@ cp -a "$BUNDLE/." "$PREFIX/"
 chown -R root:root "$PREFIX"
 chmod 755 "$PREFIX/jatare_app" "$PREFIX/jatare-helper"
 
+# Helper, polkit-политика и systemd-юнит — в системные каталоги.
+install -Dm755 "$ROOT/native/helper-linux/jatare-helper" \
+  /usr/lib/jatare/jatare-helper
+install -Dm644 "$ROOT/native/helper-linux/xyz.jatare.tunnel.policy" \
+  /usr/share/polkit-1/actions/xyz.jatare.tunnel.policy
+install -Dm644 "$ROOT/native/helper-linux/jatare-helper.service" \
+  /usr/lib/systemd/system/jatare-helper.service
+
+# Разрешаем доступ к демону пользователю, запустившему установку (sudo).
+UID_TO_ALLOW="${SUDO_UID:-}"
+if [[ -n "$UID_TO_ALLOW" && "$UID_TO_ALLOW" != "0" ]]; then
+  mkdir -p /etc/jatare
+  touch /etc/jatare/allowed-uids
+  grep -qx "$UID_TO_ALLOW" /etc/jatare/allowed-uids \
+    || echo "$UID_TO_ALLOW" >> /etc/jatare/allowed-uids
+  chmod 644 /etc/jatare/allowed-uids
+fi
+
+# Включаем и запускаем демон туннеля.
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl daemon-reload || true
+  systemctl enable --now jatare-helper.service || true
+fi
+
 # Иконка темы.
 ICON_SRC="$ROOT/linux/runner/resources/app_icon.png"
 if [[ -f "$ICON_SRC" ]]; then

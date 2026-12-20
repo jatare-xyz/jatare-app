@@ -13,9 +13,10 @@ FROM ${BASE_IMAGE}
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      # Сборка Flutter Linux (CMake + GTK).
+      # Сборка Flutter Linux (CMake + GTK + X11/Xi для плагинов трея).
       clang cmake ninja-build pkg-config \
       libgtk-3-dev libsecret-1-dev liblzma-dev libstdc++-12-dev \
+      libx11-dev libxi-dev \
       # Упаковка.
       dpkg-dev rpm libarchive-tools patchelf zstd xz-utils file \
       fakeroot ca-certificates curl git unzip \

@@ -48,19 +48,33 @@ PKGINFO="$STAGING/.PKGINFO"
   echo "backup = usr/share/polkit-1/actions/xyz.jatare.tunnel.policy"
 } > "$PKGINFO"
 
-# .INSTALL — скрипты (обновление кэшей после установки/удаления).
+# .INSTALL — скрипты (обновление кэшей после установки/удаления, управление
+# сервисом демона туннеля).
 INSTALL="$STAGING/.INSTALL"
 cat > "$INSTALL" <<'EOF'
 post_install() {
   gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
   update-desktop-database -q 2>/dev/null || true
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable --now jatare-helper.service >/dev/null 2>&1 || true
+  fi
 }
 post_upgrade() {
   post_install
 }
+pre_remove() {
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl stop jatare-helper.service >/dev/null 2>&1 || true
+    systemctl disable jatare-helper.service >/dev/null 2>&1 || true
+  fi
+}
 post_remove() {
   gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
   update-desktop-database -q 2>/dev/null || true
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+  fi
 }
 EOF
 

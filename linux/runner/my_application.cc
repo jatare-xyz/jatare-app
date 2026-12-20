@@ -24,6 +24,16 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
+  // Single-instance: повторный запуск не должен создавать второе окно (иначе
+  // появится второй клиент к демону туннеля). Если окно уже есть — показываем
+  // его и выходим.
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (windows != nullptr) {
+    GtkWindow* existing = GTK_WINDOW(windows->data);
+    gtk_window_present(existing);
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   // Компактное окно — приложение по компоновке ближе к телефону, чем к
@@ -91,6 +101,9 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
+  // Single-instance: у второго экземпляра g_application_activate() сам
+  // форвардит активацию первичному (тот покажет окно), а окно мы не создаём —
+  // его создаёт ::activate только у первичного (см. my_application_activate).
   g_application_activate(application);
   *exit_status = 0;
 
@@ -142,5 +155,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     0, nullptr));
 }

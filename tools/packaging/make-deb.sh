@@ -46,6 +46,53 @@ Description: $SUMMARY
  в один клик и статистика трафика.
 EOF
 
+# postinst: регистрируем UID установившего пользователя (чтобы демон пускал
+# его к сокету без пароля) и включаем systemd-сервис. Всё под проверкой
+# systemctl — на системах без systemd просто пропускаем.
+cat > "$DEB_ROOT/DEBIAN/postinst" <<'POSTINST'
+#!/bin/sh
+set -e
+
+# Разрешаем текущему пользователю доступ к демону туннеля (SO_PEERCRED).
+# SUDO_UID — при установке через sudo; иначе UID берём у владельца HOME.
+# UID 0 (root) пропускаем: root и так разрешён всегда, а реальный пользователь
+# зарегистрируется из приложения (pkexec install-service) при первом запуске.
+uid="${SUDO_UID:-}"
+if [ -z "$uid" ] && [ -n "$HOME" ]; then
+  uid="$(stat -c '%u' "$HOME" 2>/dev/null || true)"
+fi
+if [ -n "$uid" ] && [ "$uid" != "0" ]; then
+  mkdir -p /etc/jatare
+  touch /etc/jatare/allowed-uids
+  if ! grep -qx "$uid" /etc/jatare/allowed-uids; then
+    echo "$uid" >> /etc/jatare/allowed-uids
+  fi
+  chmod 644 /etc/jatare/allowed-uids
+fi
+
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl daemon-reload || true
+  systemctl enable --now jatare-helper.service || true
+fi
+
+exit 0
+POSTINST
+chmod 755 "$DEB_ROOT/DEBIAN/postinst"
+
+# prerm: останавливаем и отключаем сервис перед удалением.
+cat > "$DEB_ROOT/DEBIAN/prerm" <<'PRERM'
+#!/bin/sh
+set -e
+
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl stop jatare-helper.service || true
+  systemctl disable jatare-helper.service || true
+fi
+
+exit 0
+PRERM
+chmod 755 "$DEB_ROOT/DEBIAN/prerm"
+
 # Права: файлы под /opt/jatare — root:root, каталоги 755.
 chmod 755 "$DEB_ROOT/DEBIAN"
 find "$DEB_ROOT" -type d -exec chmod 755 {} +
