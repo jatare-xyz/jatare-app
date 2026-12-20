@@ -119,6 +119,29 @@ tools/build-all.sh --version 0.2.0 --linux-native  # Linux без docker
 tools/build-all.sh --version 0.2.0 --check         # перед сборкой analyze+test
 ```
 
+### Релиз (CI в GitHub Actions)
+
+Все платформы собираются автоматически в GitHub Actions
+(`.github/workflows/build.yml`). Достаточно поставить тег и запушить его:
+
+```bash
+git tag v0.4.0
+git push origin v0.4.0
+```
+
+Workflow прогонит `flutter analyze`/`flutter test`, соберёт APK (Android) и
+Linux-пакеты (`.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`) и приложит их вместе
+с контрольными суммами `.sha256` к **GitHub Release** с тем же тегом. Версия
+берётся из имени тега (`v0.4.0` → `0.4.0`), build-number — из номера прогона
+Actions.
+
+Ручной прогон без релиза — вкладка **Actions** → workflow `build` →
+**Run workflow** (указать версию). Артефакты будут доступны в самом прогоне,
+Release при этом не создаётся.
+
+Локальный `tools/build-all.sh` остаётся для быстрых итераций и отладки
+(см. ниже).
+
 ### Linux
 
 На десктопе TUN-устройство и настройка маршрутов требуют прав root, поэтому
