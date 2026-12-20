@@ -60,5 +60,12 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="tg"/>
         </intent>
+        <!-- Видимость установленных приложений (package visibility, Android 11+)
+             для экрана раздельного туннелирования. Чувствительный
+             QUERY_ALL_PACKAGES не нужен: достаточно приложений с лончером. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
     </queries>
 </manifest>

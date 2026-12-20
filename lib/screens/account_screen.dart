@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../api/models.dart';
 import '../app/app_version.dart';
 import '../bot_links.dart';
 import '../state/servers.dart';
 import '../state/session.dart';
+import '../state/split_tunnel.dart';
 import '../theme/jatare_theme.dart';
+import '../tunnel/jatare_tunnel.dart';
 import '../widgets/jatare_widgets.dart';
 import '../widgets/trial_offer.dart';
 
@@ -121,6 +124,12 @@ class AccountScreen extends ConsumerWidget {
           ),
           const TrialOfferCard(),
           const SizedBox(height: 20),
+          if (JatareTunnel.isSplitTunnelSupported) ...[
+            Text('Подключение', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 10),
+            const _SplitTunnelRow(),
+            const SizedBox(height: 20),
+          ],
           Text('Тарифы', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),
           plans.when(
@@ -272,5 +281,56 @@ class AccountScreen extends ConsumerWidget {
     if (confirmed == true) {
       await ref.read(sessionProvider.notifier).signOut();
     }
+  }
+}
+
+/// Строка-переход на экран раздельного туннелирования.
+class _SplitTunnelRow extends ConsumerWidget {
+  const _SplitTunnelRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = JatarePalette.of(context);
+    final split = ref.watch(splitTunnelProvider);
+    final selected = split.selected.length;
+
+    final subtitle = switch (split.mode) {
+      SplitTunnelMode.off => 'Весь трафик через VPN',
+      SplitTunnelMode.include => 'Через VPN: $selected',
+      SplitTunnelMode.exclude => 'Мимо VPN: $selected',
+    };
+
+    return JatareCard(
+      onTap: () => context.push('/split-tunnel'),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.soft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.call_split_rounded, color: p.text, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Раздельное туннелирование',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5),
+                ),
+                const SizedBox(height: 3),
+                Text(subtitle, style: TextStyle(color: p.muted, fontSize: 13)),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: p.muted, size: 22),
+        ],
+      ),
+    );
   }
 }

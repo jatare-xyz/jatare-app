@@ -6,12 +6,16 @@ import '../api/models.dart';
 import 'awg_config.dart';
 import 'linux_helper_backend.dart';
 import 'method_channel_backend.dart';
+import 'split_tunnel.dart';
 import 'tunnel_backend.dart';
 import 'tunnel_types.dart';
 
 export 'tunnel_types.dart'
     show TunnelState, TunnelStats, VpnConflict, TunnelConnectRequest,
         TunnelException;
+export 'split_tunnel.dart'
+    show SplitTunnelMode, SplitTunnelConfig, AppInfo, SplitTunnelModeWire,
+        effectivePackages;
 
 /// Мост к нативному AmneziaWG-туннелю.
 ///
@@ -39,6 +43,27 @@ class JatareTunnel {
     if (kIsWeb) return false;
     return Platform.isAndroid || Platform.isLinux;
   }
+
+  /// Поддерживается ли раздельное туннелирование на текущей платформе.
+  /// Пока — только Android.
+  static bool get isSplitTunnelSupported {
+    if (kIsWeb) return false;
+    return Platform.isAndroid;
+  }
+
+  /// Установленные приложения для экрана раздельного туннелирования.
+  Future<List<AppInfo>> listApps() => _backend.listApps();
+
+  /// Иконка приложения PNG-байтами. `null`, если недоступна.
+  Future<Uint8List?> appIcon(String packageName) =>
+      _backend.appIcon(packageName);
+
+  /// Текущая настройка раздельного туннелирования.
+  Future<SplitTunnelConfig> splitTunnel() => _backend.getSplitTunnel();
+
+  /// Сохраняет настройку раздельного туннелирования.
+  Future<void> setSplitTunnel(SplitTunnelConfig config) =>
+      _backend.setSplitTunnel(config);
 
   Stream<TunnelState> get stateStream => _backend.stateStream;
 
@@ -116,6 +141,21 @@ class _UnsupportedBackend implements TunnelBackend {
 
   @override
   Future<VpnConflict> vpnConflict() async => const VpnConflict();
+
+  @override
+  bool get splitTunnelSupported => false;
+
+  @override
+  Future<List<AppInfo>> listApps() async => const [];
+
+  @override
+  Future<Uint8List?> appIcon(String packageName) async => null;
+
+  @override
+  Future<SplitTunnelConfig> getSplitTunnel() async => const SplitTunnelConfig();
+
+  @override
+  Future<void> setSplitTunnel(SplitTunnelConfig config) async {}
 
   @override
   Future<void> connect(TunnelConnectRequest request) =>

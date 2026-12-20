@@ -99,6 +99,19 @@ class TunnelPlugin :
             "getSessionName" -> result.success(TunnelManager.sessionName)
             "getStats" -> result.success(statsMap())
             "getVpnStatus" -> result.success(vpnStatus())
+            "listApps" -> result.success(SplitTunnel.listApps(context))
+            "getAppIcon" -> result.success(
+                SplitTunnel.getAppIcon(context, call.argument<String>("package").orEmpty()),
+            )
+            "getSplitTunnel" -> result.success(SplitTunnel.getConfig(context))
+            "setSplitTunnel" -> {
+                SplitTunnel.setConfig(
+                    context,
+                    call.argument<String>("mode"),
+                    call.argument<List<String>>("packages"),
+                )
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }

@@ -21,7 +21,9 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'split_tunnel.dart';
 import 'tunnel_backend.dart';
 import 'tunnel_types.dart';
 
@@ -87,6 +89,22 @@ class LinuxHelperBackend implements TunnelBackend {
     // блокировка.
     return const VpnConflict();
   }
+
+  // Раздельного туннелирования на Linux пока нет (задел на будущее).
+  @override
+  bool get splitTunnelSupported => false;
+
+  @override
+  Future<List<AppInfo>> listApps() async => const [];
+
+  @override
+  Future<Uint8List?> appIcon(String packageName) async => null;
+
+  @override
+  Future<SplitTunnelConfig> getSplitTunnel() async => const SplitTunnelConfig();
+
+  @override
+  Future<void> setSplitTunnel(SplitTunnelConfig config) async {}
 
   @override
   Future<void> connect(TunnelConnectRequest request) async {

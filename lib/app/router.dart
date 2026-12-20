@@ -6,6 +6,7 @@ import '../screens/account_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/servers_screen.dart';
 import '../screens/sign_in_screen.dart';
+import '../screens/split_tunnel_screen.dart';
 import '../state/session.dart';
 import '../theme/jatare_logo.dart';
 import '../theme/jatare_theme.dart';
@@ -41,6 +42,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/account',
         builder: (context, state) => const AccountScreen(),
+      ),
+      GoRoute(
+        path: '/split-tunnel',
+        builder: (context, state) => const SplitTunnelScreen(),
       ),
     ],
   );

@@ -140,6 +140,10 @@ object TunnelManager {
                 builder.allowFamily(OsConstants.AF_INET6)
             }
 
+            // Раздельное туннелирование: список приложений, которые идут через
+            // VPN или мимо него. Вызывать строго до establish().
+            SplitTunnel.apply(context, builder)
+
             builder.setMtu(params.mtu.coerceIn(576, 1500))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 builder.setMetered(false)

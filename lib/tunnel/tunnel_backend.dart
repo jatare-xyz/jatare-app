@@ -4,6 +4,9 @@
 /// (`LinuxHelperBackend` → привилегированный helper через `pkexec`).
 library;
 
+import 'dart:typed_data';
+
+import 'split_tunnel.dart';
 import 'tunnel_types.dart';
 
 abstract class TunnelBackend {
@@ -15,6 +18,21 @@ abstract class TunnelBackend {
 
   /// Состояние соседних VPN в системе.
   Future<VpnConflict> vpnConflict();
+
+  /// Поддерживает ли платформа раздельное туннелирование.
+  bool get splitTunnelSupported;
+
+  /// Установленные приложения для экрана раздельного туннелирования.
+  Future<List<AppInfo>> listApps();
+
+  /// Иконка приложения PNG-байтами. `null`, если недоступна.
+  Future<Uint8List?> appIcon(String packageName);
+
+  /// Текущая настройка раздельного туннелирования.
+  Future<SplitTunnelConfig> getSplitTunnel();
+
+  /// Сохраняет настройку раздельного туннелирования.
+  Future<void> setSplitTunnel(SplitTunnelConfig config);
 
   /// Поднимает туннель.
   Future<void> connect(TunnelConnectRequest request);

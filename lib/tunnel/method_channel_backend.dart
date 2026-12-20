@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/services.dart';
 
+import 'split_tunnel.dart';
 import 'tunnel_backend.dart';
 import 'tunnel_types.dart';
 
@@ -79,6 +80,38 @@ class MethodChannelBackend implements TunnelBackend {
   Future<TunnelStats> stats() async {
     final map = await _method.invokeMethod<Map<Object?, Object?>>('getStats');
     return map == null ? const TunnelStats() : TunnelStats.fromMap(map);
+  }
+
+  @override
+  bool get splitTunnelSupported => true;
+
+  @override
+  Future<List<AppInfo>> listApps() async {
+    final list = await _method.invokeMethod<List<Object?>>('listApps');
+    if (list == null) return const [];
+    return [
+      for (final item in list)
+        if (item is Map) AppInfo.fromMap(item.cast<Object?, Object?>()),
+    ];
+  }
+
+  @override
+  Future<Uint8List?> appIcon(String packageName) async {
+    final bytes =
+        await _method.invokeMethod<Uint8List>('getAppIcon', {'package': packageName});
+    return bytes;
+  }
+
+  @override
+  Future<SplitTunnelConfig> getSplitTunnel() async {
+    final map =
+        await _method.invokeMethod<Map<Object?, Object?>>('getSplitTunnel');
+    return map == null ? const SplitTunnelConfig() : SplitTunnelConfig.fromMap(map);
+  }
+
+  @override
+  Future<void> setSplitTunnel(SplitTunnelConfig config) async {
+    await _method.invokeMethod<void>('setSplitTunnel', config.toMap());
   }
 
   @override
