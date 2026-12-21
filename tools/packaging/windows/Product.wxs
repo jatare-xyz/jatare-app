@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Установщик Jatare для Windows (MSI, WiX Toolset v3).
+
+  Собирается скриптом tools/build-windows-installer.sh: он подготавливает
+  параметры $(var.*) и генерирует список файлов бандла (см. ниже).
+
+  Что делает пакет:
+    * кладёт весь бандл Flutter (jatare_app.exe, data/, плагины) в
+      %ProgramFiles%\Jatare\;
+    * устанавливает и запускает привилегированную службу туннеля
+      `jatare-helper` (LocalSystem, автозапуск) — пароль при подключении
+      больше не спрашивается;
+    * создаёт ярлык «Jatare» в меню «Пуск»;
+    * добавляет запись в «Установка и удаление программ» с версией и
+      деинсталлятором.
+
+  Переменные препроцессора (передаются -d из скрипта сборки):
+    Version          — версия вида X.Y.Z (Product/@Version);
+    SourceDir        — каталог собранного бандла (build/windows/x64/runner/Release);
+    GeneratedBundle  — сгенерированный список файлов бандла (WiX-фрагмент);
+    IconPath         — app_icon.ico (значок в «Пуск» и в списке программ);
+    LicenseRtf       — лицензионное соглашение для экрана EULA.
+
+  UpgradeCode менять нельзя: он связывает версии одного продукта. ProductCode
+  генерируется автоматически (Id="*") для каждой сборки — так работает
+  MajorUpgrade.
+
+  Порядок элементов диктует схема WiX: сначала идёт <Product> (главный
+  элемент), затем вспомогательные <Fragment> (дерево каталогов и
+  сгенерированный список файлов). Ссылки между фрагментами WiX разрешает на
+  этапе линковки.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+
+  <Product Id="*"
+           Name="Jatare"
+           Language="1049"
+           Version="$(var.Version)"
+           Manufacturer="Jatare"
+           UpgradeCode="{F91CC9F8-63B4-4277-BAA3-FD9E7A670040}">
+
+    <Package Id="*"
+             Keywords="VPN;AmneziaWG;WireGuard;Jatare;Installer"
+             Description="Jatare — VPN-клиент (AmneziaWG)"
+             Comments="Jatare VPN"
+             Manufacturer="Jatare"
+             InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             InstallPrivileges="elevated" />
+
+    <!-- Обновление: ставим поверх любой более старой версии; понижение версии
+         (и, значит, случайный откат) запрещаем. Schedule по умолчанию
+         (afterInstallValidate) — старый продукт удаляется до копирования новых
+         файлов, поэтому служба корректно снимается и создаётся заново. -->
+    <MajorUpgrade AllowDowngrades="no"
+                  AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="!(loc.DowngradeErrorMessage)" />
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Идентификатор значка оканчивается на .exe: этого требует ICE50, потому
+         что ярлык ведёт на .exe. -->
+    <Icon Id="Jatare.exe" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="Jatare.exe" />
+    <Property Id="ARPHELPLINK" Value="https://jatare.xyz/" />
+    <Property Id="ARPURLINFOABOUT" Value="https://jatare.xyz/" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- Экран «Конечная папка» меняет именно APPFOLDER. -->
+    <Property Id="WIXUI_INSTALLDIR" Value="APPFOLDER" />
+
+    <!-- Приложение требует Windows 10 (AF_UNIX-сокеты — сборка 17063+;
+         VersionNT = 1000 для Windows 10/11). -->
+    <Condition Message="!(loc.Windows10Required)">Installed OR VersionNT &gt;= 1000</Condition>
+
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+
+    <!-- Запуск приложения по галочке на последнем экране мастера. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="!(loc.LaunchAppCheckbox)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[APPFOLDER]jatare_app.exe" />
+    <CustomAction Id="LaunchApplication" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Order="1" Event="DoAction" Value="LaunchApplication">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
+    </UI>
+
+    <!-- Привилегированная служба туннеля. Файл helper'а объявлен явно (а не
+         взят из сгенерированного списка), потому что MSI сам умеет ставить и
+         снимать службу: ImagePath берётся из ключевого файла компонента.
+         Служба ставится в %ProgramFiles%\Jatare\ — тот же путь, что и у
+         самоустановки через UAC в приложении. -->
+    <DirectoryRef Id="APPFOLDER">
+      <Component Id="cmpJatareHelper" Guid="{4B12F8FB-800B-4F87-8D6E-98CDD6D127C8}">
+        <File Id="filJatareHelper" Name="jatare-helper.exe"
+              Source="$(var.SourceDir)\jatare-helper.exe" KeyPath="yes" />
+        <ServiceInstall Id="svcJatareHelper"
+                        Name="jatare-helper"
+                        DisplayName="!(loc.ServiceDisplayName)"
+                        Description="!(loc.ServiceDescription)"
+                        Type="ownProcess"
+                        Start="auto"
+                        ErrorControl="normal"
+                        Vital="yes" />
+        <ServiceControl Id="scJatareHelper" Name="jatare-helper"
+                        Stop="uninstall" Remove="uninstall" Wait="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- Ярлык в меню «Пуск». Ключевой путь компонента — значение реестра:
+         сам ярлык файлом не является. -->
+    <DirectoryRef Id="JatareProgramMenu">
+      <Component Id="cmpStartMenuShortcut" Guid="{15FFE36C-DA47-420A-BF28-13A9F9A675D7}">
+        <Shortcut Id="scStartMenu"
+                  Name="Jatare"
+                  Description="!(loc.ShortcutDescription)"
+                  Target="[APPFOLDER]jatare_app.exe"
+                  WorkingDirectory="APPFOLDER"
+                  Icon="Jatare.exe" />
+        <RemoveFolder Id="rmJatareProgramMenu" Directory="JatareProgramMenu" On="uninstall" />
+        <RegistryValue Root="HKLM" Key="Software\Jatare\JatareApp"
+                       Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainFeature" Title="Jatare" Level="1">
+      <!-- Все файлы бандла (flutter_assets, плагины, wintun.dll и т. д.) —
+           генерируются скриптом сборки. -->
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="cmpJatareHelper" />
+      <ComponentRef Id="cmpStartMenuShortcut" />
+    </Feature>
+
+    <UIRef Id="WixUI_InstallDir" />
+  </Product>
+
+  <!-- Дерево каталогов установки. Совпадает с путём, который helper считает
+       «системным» (%ProgramFiles%\Jatare\jatare-helper.exe), поэтому служба,
+       поставленная установщиком, и служба, поставленная приложением через
+       UAC, — это одна и та же служба с тем же путём. -->
+  <Fragment>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="APPFOLDER" Name="Jatare" />
+      </Directory>
+      <!-- Общее меню «Пуск» (все пользователи): установка машинная, поэтому
+           ярлык должен быть виден всем, а не только установившему пользователю. -->
+      <Directory Id="CommonProgramsFolder">
+        <Directory Id="JatareProgramMenu" Name="Jatare" />
+      </Directory>
+    </Directory>
+  </Fragment>
+
+  <!-- Сгенерированный список файлов бандла (harvest-bundle.py) — тоже <Fragment>. -->
+  <?include "$(var.GeneratedBundle)"?>
+</Wix>

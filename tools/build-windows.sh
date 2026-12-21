@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 #
-# Сборка приложения Jatare под Windows.
+# Сборка приложения Jatare под Windows и упаковка в MSI-установщик.
 #
 # Собирает:
 #   1. helper туннеля (native/helper-windows → jatare-helper.exe);
 #   2. Flutter-приложение (flutter build windows --release);
-#   3. упаковывает бандл в .zip (с версией в имени).
+#   3. установщик `jatare-<версия>-<build>-windows-x64.msi` (WiX Toolset v3) —
+#      приложение в %ProgramFiles%\Jatare\, служба туннеля, ярлык в меню «Пуск»,
+#      запись в «Установка и удаление программ».
 #
 # Сборка идёт **на Windows** (нужен Visual Studio с «Desktop development with
-# C++» и Go 1.25+). Обычно это делает GitHub Actions (windows-раннер); локально
-# скрипт нужен для отладки.
+# C++», Go 1.26+ и WiX Toolset v3). Обычно это делает GitHub Actions
+# (windows-раннер); локально скрипт нужен для отладки.
 #
 # wintun.dll (драйвер TUN) уже лежит в windows/third_party/wintun/ и попадает в
 # бандл через windows/CMakeLists.txt.
 #
 # Использование:
-#   tools/build-windows.sh --version 0.5.0
-#   tools/build-windows.sh --version 0.5.0 --build 5
-#   tools/build-windows.sh --version 0.5.0 --no-build   # готовый бандл
+#   tools/build-windows.sh --version 0.6.0
+#   tools/build-windows.sh --version 0.6.0 --build 5
+#   tools/build-windows.sh --version 0.6.0 --no-build   # готовый бандл
 #
 set -euo pipefail
 
@@ -29,7 +31,7 @@ BUILD=""
 DO_BUILD=1
 FLUTTER_DIR="${FLUTTER_DIR:-}"
 
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -74,33 +76,13 @@ if [ ! -f "$BUNDLE/jatare_app.exe" ]; then
   exit 1
 fi
 
-echo "== упаковка в .zip =="
-OUT="$DIST/jatare-${VERSION}-${BUILD}-windows-x64.zip"
-rm -f "$OUT"
-# На Windows-раннере нет `zip`, зато есть PowerShell (Compress-Archive). Если
-# запускаем на Unix (отладка) — используем zip.
-if command -v zip >/dev/null 2>&1; then
-  ( cd "$BUNDLE" && zip -r -q "$OUT" . )
-else
-  # Шаг CI выполняется в Git Bash (MSYS), где пути имеют вид `/d/a/...`, а
-  # PowerShell/Compress-Archive таких путей не понимает (читает их как
-  # `\d\a\...`). Переводим в Windows-формат через cygpath.
-  if command -v cygpath >/dev/null 2>&1; then
-    WIN_BUNDLE="$(cygpath -w "$BUNDLE")"
-    WIN_OUT="$(cygpath -w "$OUT")"
-  else
-    WIN_BUNDLE="$BUNDLE"
-    WIN_OUT="$OUT"
-  fi
-  powershell.exe -NoProfile -NonInteractive -Command \
-    "Compress-Archive -Path '$WIN_BUNDLE\\*' -DestinationPath '$WIN_OUT' -Force"
-fi
-[ -f "$OUT" ] || { echo "!! не удалось создать архив: $OUT" >&2; exit 1; }
-write_sha256() {
-  local file="$1"
-  ( cd "$(dirname "$file")" && sha256sum "$(basename "$file")" > "$(basename "$file").sha256" )
-}
-write_sha256 "$OUT"
+echo "== упаковка в MSI (WiX) =="
+bash "$HERE/build-windows-installer.sh" \
+  --version "$VERSION" --build "$BUILD" \
+  --bundle "$BUNDLE" --out "$DIST"
+
+OUT="$DIST/jatare-${VERSION}-${BUILD}-windows-x64.msi"
+[ -f "$OUT" ] || { echo "!! не удалось создать установщик: $OUT" >&2; exit 1; }
 
 echo "== готово: $OUT =="
 ls -la "$OUT" "$OUT.sha256"

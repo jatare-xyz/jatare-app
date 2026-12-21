@@ -6,7 +6,8 @@
 #   linux   — пакеты .deb/.rpm/pacman (.pkg.tar.zst)/.AppImage
 #             (делегируется в tools/build-linux.sh, по умолчанию в контейнере);
 #   android — APK (flutter build apk --release);
-#   windows — .zip с бандлом (flutter build windows --release; только на Windows).
+#   windows — установщик MSI (flutter build windows + WiX Toolset v3;
+#             только на Windows).
 #
 # Всё складывается в общий каталог dist/<версия>/ вместе с контрольными суммами
 # (.sha256). Версия и build-number задаются один раз и используются всеми
@@ -156,7 +157,7 @@ build_android() {
 # --- Windows ----------------------------------------------------------------
 
 build_windows() {
-  echo "== Windows: flutter build windows --release =="
+  echo "== Windows: установщик MSI (flutter build windows + WiX) =="
   # Сборка под Windows возможна только на Windows (нужен Visual Studio).
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) ;;
@@ -168,8 +169,8 @@ build_windows() {
 
   bash "$HERE/build-windows.sh" "${args[@]}"
 
-  local out="$DIST/jatare-${VERSION}-${BUILD}-windows-x64.zip"
-  [ -f "$out" ] || die "архив Windows не найден: $out"
+  local out="$DIST/jatare-${VERSION}-${BUILD}-windows-x64.msi"
+  [ -f "$out" ] || die "установщик Windows не найден: $out"
   log "$(basename "$out")"
 }
 
