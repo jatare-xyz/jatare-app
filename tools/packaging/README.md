@@ -25,7 +25,7 @@ Jatare-0.2.0-x86_64.AppImage
 ```
 
 Версия берётся из `--version` (иначе — из `pubspec.yaml`), `--build` →
-`release`/`pkgrel`. Значение `LICENSE_ID` (по умолчанию `proprietary`)
+`release`/`pkgrel`. Значение `LICENSE_ID` (по умолчанию `MIT`)
 подставляется в метаданные.
 
 ## Почему контейнер

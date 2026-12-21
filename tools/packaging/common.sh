@@ -22,9 +22,9 @@ HOMEPAGE="https://jatare.xyz"
 MAINTAINER="${MAINTAINER:-Jatare}"
 MAINTAINER_EMAIL="${MAINTAINER_EMAIL:-support@jatare.xyz}"
 
-# Лицензия (SPDX). Приложение закрытое → proprietary; для открытых исходников
-# можно переопределить: LICENSE_ID=MIT tools/build-linux.sh ...
-LICENSE_ID="${LICENSE_ID:-proprietary}"
+# Лицензия (SPDX). Приложение распространяется по MIT (см. LICENSE); при
+# необходимости можно переопределить: LICENSE_ID=proprietary tools/build-linux.sh ...
+LICENSE_ID="${LICENSE_ID:-MIT}"
 
 # Зависимости: GTK 3, libsecret (хранилище токена), polkit (pkexec для туннеля),
 # iproute2 (helper вызывает `ip`). Для deb имена другие — см. make-deb.sh.

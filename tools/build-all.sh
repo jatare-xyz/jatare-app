@@ -31,7 +31,7 @@ VERSION=""
 BUILD=""
 PLATFORMS="linux,android"
 DO_CHECK=0
-LICENSE_ID="${LICENSE_ID:-proprietary}"
+LICENSE_ID="${LICENSE_ID:-MIT}"
 
 # Флаги, пробрасываемые в tools/build-linux.sh (пусто → его собственные
 # значения по умолчанию).
