@@ -123,18 +123,22 @@ def main() -> int:
     body: list[str] = []
     emit_directory("", tree, refs, body, 3)
 
-    # Без XML-декларации и без корневого <Wix>: фрагмент встраивается прямо в
-    # Product.wxs директивой <?include?>, то есть оказывается внутри <Wix>.
+    # Корень include-файла обязан называться <Include> — иначе candle падает с
+    # CNDL0048 («document element name 'Fragment' is invalid»). Внутри <Include>
+    # лежит <Fragment> с деревом каталогов и списком компонент; директивой
+    # <?include?> содержимое <Include> встраивается внутрь <Wix> Product.wxs.
+    # XML-декларации нет: она допустима только в начале документа.
     lines = [
         "<!-- СГЕНЕРИРОВАНО harvest-bundle.py — не редактировать вручную. -->",
-        "<Fragment>",
-        '  <DirectoryRef Id="APPFOLDER">',
+        "<Include>",
+        "  <Fragment>",
+        '    <DirectoryRef Id="APPFOLDER">',
         *body,
-        "  </DirectoryRef>",
-        '  <ComponentGroup Id="AppFiles">',
+        "    </DirectoryRef>",
+        '    <ComponentGroup Id="AppFiles">',
     ]
-    lines += [f'    <ComponentRef Id="{ref}" />' for ref in refs]
-    lines += ["  </ComponentGroup>", "</Fragment>", ""]
+    lines += [f'      <ComponentRef Id="{ref}" />' for ref in refs]
+    lines += ["    </ComponentGroup>", "  </Fragment>", "</Include>", ""]
 
     with open(args.output, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines))
