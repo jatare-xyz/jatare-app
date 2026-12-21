@@ -74,9 +74,21 @@
     <!-- Экран «Конечная папка» меняет именно APPFOLDER. -->
     <Property Id="WIXUI_INSTALLDIR" Value="APPFOLDER" />
 
-    <!-- Приложение требует Windows 10 (AF_UNIX-сокеты — сборка 17063+;
-         VersionNT = 1000 для Windows 10/11). -->
-    <Condition Message="!(loc.Windows10Required)">Installed OR VersionNT &gt;= 1000</Condition>
+    <!-- Приложение требует Windows 10 (AF_UNIX-сокеты — сборка 17063+).
+         Проверяем не VersionNT, а реальный номер сборки ОС из реестра:
+         VersionNT выводится из манифеста совместимости вызывающего процесса и
+         без явного supportedOS для Windows 10 система «врёт» про версию
+         (отдаёт 603 = Windows 8.1), из-за чего установка на Windows 11
+         ошибочно блокировалась сообщением «требуется Windows 10 или новее».
+         CurrentBuildNumber — надёжный признак: 10240 = первая сборка
+         Windows 10, 22000+ = Windows 11. Значение читает AppSearch, который
+         в обеих последовательностях выполняется до LaunchConditions. -->
+    <Property Id="WINDOWSBUILDNUMBER" Secure="yes">
+      <RegistrySearch Id="WindowsBuildNumberSearch" Root="HKLM"
+                      Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" />
+    </Property>
+    <Condition Message="!(loc.Windows10Required)">Installed OR WINDOWSBUILDNUMBER &gt;= 10240</Condition>
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
 

@@ -222,7 +222,9 @@ tools/build-windows-installer.sh --version 0.6.0   # собрать MSI-уста
 
 Требуется Windows 10 (сборка 17063+, для AF_UNIX-сокетов) и установленный
 драйвер Wintun (кладётся в бандл и ставится вместе со службой). Трей —
-системный (`Shell_NotifyIcon`).
+системный (`Shell_NotifyIcon`). Установщик проверяет версию ОС по номеру
+сборки из реестра (`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber`),
+а не по свойству `VersionNT` — последнее ненадёжно на Windows 10/11.
 
 ### Иконки и сплэш
 
