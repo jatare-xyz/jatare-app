@@ -36,8 +36,10 @@
     <Directory Id="ProgramFiles64Folder">
       <Directory Id="APPFOLDER" Name="Jatare" />
     </Directory>
-    <Directory Id="ProgramMenuFolder">
-      <Directory Id="ProgramMenuJatare" Name="Jatare" />
+    <!-- Общее меню «Пуск» (все пользователи): установка машинная, поэтому ярлык
+         должен быть виден всем, а не только установившему пользователю. -->
+    <Directory Id="CommonProgramsFolder">
+      <Directory Id="JatareProgramMenu" Name="Jatare" />
     </Directory>
   </Directory>
 
@@ -116,7 +118,7 @@
 
     <!-- Ярлык в меню «Пуск». Ключевой путь компонента — значение реестра:
          сам ярлык файлом не является. -->
-    <DirectoryRef Id="ProgramMenuJatare">
+    <DirectoryRef Id="JatareProgramMenu">
       <Component Id="cmpStartMenuShortcut" Guid="{15FFE36C-DA47-420A-BF28-13A9F9A675D7}">
         <Shortcut Id="scStartMenu"
                   Name="Jatare"
@@ -124,7 +126,7 @@
                   Target="[APPFOLDER]jatare_app.exe"
                   WorkingDirectory="APPFOLDER"
                   Icon="Jatare.exe" />
-        <RemoveFolder Id="rmProgramMenuJatare" Directory="ProgramMenuJatare" On="uninstall" />
+        <RemoveFolder Id="rmJatareProgramMenu" Directory="JatareProgramMenu" On="uninstall" />
         <RegistryValue Root="HKLM" Key="Software\Jatare\JatareApp"
                        Name="installed" Type="integer" Value="1" KeyPath="yes" />
       </Component>
