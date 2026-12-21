@@ -10,6 +10,9 @@
   (`native/helper-linux`). Основной режим — постоянный systemd-сервис-демон,
   который слушает Unix-сокет и принимает команды от GUI (см. «Helper для
   Linux»); есть и старый режим через `pkexec` (fallback).
+- **Windows** — ядро встраивается в привилегированную службу
+  (`native/helper-windows`, Wintun), которая слушает Unix-сокет и принимает
+  команды от GUI (см. «Служба для Windows»).
 
 ## Android: `libwg-go.so`
 
@@ -59,6 +62,38 @@ tools/build-helper-linux.sh arm64    # явно
 Тесты: `go test ./...` в `native/helper-linux` (протокол демона, доступ по UID).
 Go-модуль требует `github.com/godbus/dbus/v5`.
 
+## Служба для Windows: `jatare-helper.exe`
+
+На Windows TUN (Wintun) и настройка маршрутов/DNS требуют прав администратора,
+поэтому ядро живёт в привилегированной службе. Helper собирается статически
+(`CGO_ENABLED=0`) и коммитится рядом с исходниками, чтобы `flutter build
+windows` не требовал Go-тулчейна.
+
+```bash
+tools/build-helper-windows.sh        # GOARCH=amd64, только на Windows
+```
+
+Результат — `native/helper-windows/jatare-helper.exe`; `flutter build windows`
+кладёт его в бандл рядом с приложением (см. `windows/CMakeLists.txt`). Сборка
+идёт **на Windows** (как и само приложение — нужен Visual Studio).
+
+### Режимы helper'а
+
+- `service` — постоянная служба: слушает
+  `%ProgramData%\Jatare\tunnel.sock` (AF_UNIX), опускает туннель при остановке
+  службы. Запускается SCM (`jatare-helper`, LocalSystem, автозапуск).
+- без подкоманды — режим stdin/stdout (отладка).
+- `install-service` — копирует helper и `wintun.dll` в `%ProgramFiles%\Jatare\`,
+  создаёт/обновляет службу и запускает её (нужны права администратора).
+- `uninstall-service` — останавливает и удаляет службу.
+
+Требуется `wintun.dll` (драйвер TUN) — лежит в
+`windows/third_party/wintun/wintun.dll` и попадает в бандл.
+
+Тесты: `go test ./...` в `native/helper-windows` (чистый протокол — работает на
+любой платформе). Go-модуль требует `golang.zx2c4.com/wireguard/windows`
+(`tunnel/winipcfg`).
+
 ## Упаковка Linux в пакеты
 
 Одной командой собираются `.deb`, `.rpm`, `.pkg.tar.zst` (pacman) и `.AppImage`
@@ -77,16 +112,17 @@ tools/build-linux.sh --version 0.2.0 --base ubuntu:22.04
 
 ## Сборка всех платформ одной командой
 
-`tools/build-all.sh` собирает всё, что мы поддерживаем (**Linux** и **Android**),
-в общий каталог `dist/<версия>/` с контрольными суммами. Версия и build-number
-задаются один раз и используются всеми платформами; Linux-часть делегируется в
-`build-linux.sh`.
+`tools/build-all.sh` собирает всё, что мы поддерживаем (**Linux**, **Android**,
+**Windows**), в общий каталог `dist/<версия>/` с контрольными суммами. Версия и
+build-number задаются один раз и используются всеми платформами; Linux-часть
+делегируется в `build-linux.sh`, Windows — в `build-windows.sh`.
 
 ```bash
 tools/build-all.sh --version 0.2.0                 # Linux-пакеты + APK
 tools/build-all.sh --version 0.2.0 --build 5       # + build-number
 tools/build-all.sh --version 0.2.0 --platforms android
 tools/build-all.sh --version 0.2.0 --platforms linux --formats deb,rpm
+tools/build-all.sh --version 0.2.0 --platforms windows
 tools/build-all.sh --version 0.2.0 --linux-native  # Linux без docker
 tools/build-all.sh --version 0.2.0 --check         # перед сборкой analyze+test
 ```
@@ -99,13 +135,15 @@ jatare-0.2.0-5.x86_64.rpm
 jatare-0.2.0-5-x86_64.pkg.tar.zst
 Jatare-0.2.0-x86_64.AppImage
 jatare-0.2.0-5-android.apk
+jatare-0.2.0-5-windows-x64.zip
 *.sha256
 ```
 
 Android собирается как `flutter build apk --release` (ABI `arm64-v8a` +
-`x86_64`). Пути к тулчейну (Flutter, Android SDK, JDK 21, Gradle/pub-кэши)
-берутся из переменных окружения с теми же значениями по умолчанию, что в
-«Окружении сборки» плана; их можно переопределить перед запуском.
+`x86_64`), Windows — как `flutter build windows --release` (только на Windows).
+Пути к тулчейну (Flutter, Android SDK, JDK 21, Gradle/pub-кэши) берутся из
+переменных окружения с теми же значениями по умолчанию, что в «Окружении
+сборки» плана; их можно переопределить перед запуском.
 
 ## Патч Go: `CLOCK_BOOTTIME`
 

@@ -34,7 +34,8 @@ Future<void> main() async {
 /// недоступен (нет хоста StatusNotifier). В этом случае приложение работает
 /// как раньше: закрытие окна завершает процесс.
 Future<DesktopIntegration?> _initDesktop(ProviderContainer container) async {
-  if (kIsWeb || !Platform.isLinux) return null;
+  if (kIsWeb) return null;
+  if (!(Platform.isLinux || Platform.isWindows)) return null;
 
   // Трей поднимаем только если в системе есть куда его показать.
   final trayAvailable = await statusNotifierHostAvailable();

@@ -83,4 +83,19 @@ render "$BRAND/tray_on.svg" 64 "$TRAY/tray_on.png"
 render "$BRAND/tray_busy.svg" 64 "$TRAY/tray_busy.png"
 echo "  assets/tray/tray_{off,on,busy}.png"
 
+echo "== иконка приложения для Windows =="
+WIN_RES="$ROOT/windows/runner/resources"
+if command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
+  mkdir -p "$WIN_RES"
+  tmp_ico="$(mktemp -d)"
+  for size in 16 24 32 48 64 128 256; do
+    render "$BRAND/app_icon.svg" "$size" "$tmp_ico/icon_$size.png"
+  done
+  magick "$tmp_ico"/icon_*.png "$WIN_RES/app_icon.ico"
+  rm -rf "$tmp_ico"
+  echo "  windows/runner/resources/app_icon.ico"
+else
+  echo "  (пропущено: нужен ImageMagick для .ico)"
+fi
+
 echo "== готово =="

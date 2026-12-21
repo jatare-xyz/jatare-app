@@ -65,9 +65,14 @@ class TrayPresentation {
 /// Проверяет, есть ли в сессии D-Bus хост StatusNotifier
 /// (`org.kde.StatusNotifierWatcher`). Без него трей показывать негде.
 ///
+/// Только Linux: на Windows трей — системный (Shell_NotifyIcon), D-Bus не
+/// используется, и проверять нечего — считаем, что трей доступен.
+///
 /// Best-effort: при любой ошибке считаем, что хоста нет (трей не нужен).
 Future<bool> statusNotifierHostAvailable() async {
-  if (kIsWeb || !Platform.isLinux) return false;
+  if (kIsWeb) return false;
+  if (Platform.isWindows) return true;
+  if (!Platform.isLinux) return false;
   DBusClient? client;
   try {
     client = DBusClient.session();
@@ -132,7 +137,8 @@ class DesktopTray {
   /// Возвращает `false`, если трей недоступен (нет хоста StatusNotifier или
   /// платформа не поддержана) — тогда приложение работает без трея.
   Future<bool> init() async {
-    if (kIsWeb || !Platform.isLinux) return false;
+    if (kIsWeb) return false;
+    if (!(Platform.isLinux || Platform.isWindows)) return false;
     if (!await statusNotifierHostAvailable()) return false;
 
     try {
