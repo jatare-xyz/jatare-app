@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Русская локализация установщика Jatare (WiX Toolset v3).
+
+  Culture="ru-ru" и Product/@Language="1049" — из-за этого WiX берёт русские
+  строки и из библиотеки WixUI (диалоги мастера), и из этого файла. Здесь —
+  строки самого продукта; часть строк WixUI переопределена ниже для более
+  точных формулировок.
+-->
+<WixLocalization Culture="ru-ru" Codepage="65001" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+
+  <String Id="DowngradeErrorMessage">На компьютере уже установлена более новая версия [ProductName]. Установка отменена.</String>
+
+  <String Id="ServiceDisplayName">Jatare VPN Helper</String>
+  <String Id="ServiceDescription">Привилегированный помощник туннеля Jatare (AmneziaWG).</String>
+
+  <String Id="ShortcutDescription">Jatare — VPN-клиент (AmneziaWG)</String>
+  <String Id="LaunchAppCheckbox">Запустить Jatare</String>
+  <String Id="Windows10Required">Для установки Jatare требуется Windows 10 или новее.</String>
+
+  <!-- Строки мастера WixUI: переопределяем для более понятного текста. -->
+  <String Id="WelcomeDlgDescription" Overridable="yes">Мастер установки установит [ProductName] — VPN-клиент на протоколе AmneziaWG. Нажмите «Далее», чтобы продолжить, или «Отмена», чтобы выйти.</String>
+  <String Id="ExitDialogDescription" Overridable="yes">Нажмите «Готово», чтобы завершить работу мастера установки.</String>
+
+</WixLocalization>

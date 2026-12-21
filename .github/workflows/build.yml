@@ -10,7 +10,8 @@
 #   check   — flutter analyze + flutter test;
 #   android — APK (arm64-v8a + x86_64);
 #   linux   — .deb/.rpm/pacman/.AppImage на ubuntu-22.04 (glibc 2.35);
-#   windows — .zip с бандлом (flutter build windows --release) на windows-раннере;
+#   windows — установщик MSI (flutter build windows --release + WiX Toolset v3)
+#             на windows-раннере;
 #   release — складывает артефакты в GitHub Release по тегу.
 #
 # Нативные бинарники (libwg-go.so, jatare-helper) закоммичены, поэтому Go для
@@ -183,9 +184,10 @@ jobs:
           path: dist/${{ needs.meta.outputs.version }}/*
           if-no-files-found: error
 
-  # Windows: .zip с бандлом (приложение + helper-служба + wintun.dll).
-  # Собирается на windows-раннере: нужен Visual Studio (Desktop development
-  # with C++) — он предустановлен на windows-latest.
+  # Windows: установщик MSI (приложение + helper-служба + wintun.dll + ярлык в
+  # «Пуск»). Собирается на windows-раннере: нужен Visual Studio (Desktop
+  # development with C++) — он предустановлен на windows-latest, — а также
+  # WiX Toolset v3 (тоже предустановлен, каталог bin в PATH).
   windows:
     needs: meta
     runs-on: windows-latest
@@ -204,7 +206,7 @@ jobs:
         shell: bash
         run: echo "FLUTTER_DIR=$FLUTTER_ROOT" >> "$GITHUB_ENV"
       - run: flutter pub get
-      - name: Собрать приложение и упаковать в .zip
+      - name: Собрать приложение и упаковать в MSI-установщик
         shell: bash
         run: |
           tools/build-all.sh \

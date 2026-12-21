@@ -115,7 +115,7 @@ tools/build-linux.sh --version 0.2.0 --base ubuntu:22.04
 `tools/build-all.sh` собирает всё, что мы поддерживаем (**Linux**, **Android**,
 **Windows**), в общий каталог `dist/<версия>/` с контрольными суммами. Версия и
 build-number задаются один раз и используются всеми платформами; Linux-часть
-делегируется в `build-linux.sh`, Windows — в `build-windows.sh`.
+делегируется в `build-linux.sh`, Windows — в `build-windows.sh` (бандл + MSI).
 
 ```bash
 tools/build-all.sh --version 0.2.0                 # Linux-пакеты + APK
@@ -135,15 +135,50 @@ jatare-0.2.0-5.x86_64.rpm
 jatare-0.2.0-5-x86_64.pkg.tar.zst
 Jatare-0.2.0-x86_64.AppImage
 jatare-0.2.0-5-android.apk
-jatare-0.2.0-5-windows-x64.zip
+jatare-0.2.0-5-windows-x64.msi
 *.sha256
 ```
 
 Android собирается как `flutter build apk --release` (ABI `arm64-v8a` +
-`x86_64`), Windows — как `flutter build windows --release` (только на Windows).
-Пути к тулчейну (Flutter, Android SDK, JDK 21, Gradle/pub-кэши) берутся из
-переменных окружения с теми же значениями по умолчанию, что в «Окружении
-сборки» плана; их можно переопределить перед запуском.
+`x86_64`), Windows — как `flutter build windows --release` + WiX (только на
+Windows, см. «Установщик для Windows»). Пути к тулчейну (Flutter, Android SDK,
+JDK 21, Gradle/pub-кэши) берутся из переменных окружения с теми же значениями по
+умолчанию, что в «Окружении сборки» плана; их можно переопределить перед
+запуском.
+
+## Установщик для Windows (MSI, WiX)
+
+Windows-сборка — это не просто бандл, а **установщик** `jatare-<версия>-<build>-
+windows-x64.msi`. Пользователь ставит приложение как обычную программу:
+
+- файлы — в `%ProgramFiles%\Jatare\`;
+- привилегированная служба туннеля `jatare-helper` (LocalSystem, автозапуск)
+  ставится и запускается прямо во время установки — при подключении к VPN пароль
+  (UAC) больше не спрашивается; при удалении служба снимается;
+- ярлык **Jatare** в меню «Пуск» и запись в «Установка и удаление программ» с
+  версией и деинсталлятором.
+
+```bash
+tools/build-windows-installer.sh --version 0.6.0            # из готового бандла
+tools/build-windows-installer.sh --version 0.6.0 --build 5
+tools/build-windows.sh --version 0.6.0                      # сборка бандла + MSI
+tools/build-all.sh --version 0.6.0 --platforms windows      # то же в dist/
+```
+
+Требуется **WiX Toolset v3** (`candle.exe`/`light.exe`). На windows-раннере
+GitHub Actions он предустановлен; локально — установить
+<https://wixtoolset.org/> (v3.14). Сборка идёт только на Windows (нужен Visual
+Studio). Обновление версий — через `MajorUpgrade` (UpgradeCode постоянный,
+ProductCode на каждую сборку свой); откат на более старую версию запрещён.
+
+Исходники установщика — `tools/packaging/windows/`:
+
+- `Product.wxs` — сам продукт: каталоги, служба, ярлык, функция, локализация;
+- `Bundle.ru-ru.wxl` — русские строки мастера;
+- `license.rtf` — лицензионное соглашение (сгенерировано из `LICENSE`);
+- `harvest-bundle.py` — генерирует список файлов бандла (по `Component` на файл
+  с детерминированными GUID).
+
 
 ## Патч Go: `CLOCK_BOOTTIME`
 

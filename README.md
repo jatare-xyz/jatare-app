@@ -106,6 +106,9 @@ APK — в `build/app/outputs/flutter-apk/`, десктопная сборка �
 готовые `libwg-go.so` (Android) и `jatare-helper`/`jatare-helper.exe`
 (Linux/Windows) уже закоммичены.
 
+Готовый бандл Windows (каталог `Release/`) — это ещё не продукт для
+пользователя; из него собирается MSI-установщик, см. «Установщик для Windows».
+
 ### Пакеты для Linux (одной командой)
 
 `.deb`, `.rpm`, пакет pacman и `.AppImage` собираются одной командой с указанием
@@ -122,7 +125,7 @@ tools/build-linux.sh --version 0.2.0 --native   # без docker
 
 ### Все платформы одной командой
 
-Собрать Linux-пакеты, Android-APK и Windows-архив в один каталог
+Собрать Linux-пакеты, Android-APK и Windows-установщик в один каталог
 `dist/<версия>/` с общей версией:
 
 ```bash
@@ -145,8 +148,8 @@ git push origin v0.4.0
 ```
 
 Workflow прогонит `flutter analyze`/`flutter test`, соберёт APK (Android),
-Linux-пакеты (`.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`) и Windows-архив
-(`.zip`) и приложит их вместе с контрольными суммами `.sha256` к **GitHub
+Linux-пакеты (`.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`) и Windows-установщик
+(`.msi`) и приложит их вместе с контрольными суммами `.sha256` к **GitHub
 Release** с тем же тегом. Версия берётся из имени тега (`v0.4.0` → `0.4.0`),
 build-number — из номера прогона Actions.
 
@@ -212,7 +215,9 @@ StatusNotifierItem по D-Bus; если хоста нет (GNOME без расш
 ```bash
 tools/build-helper-windows.sh        # собрать helper (нужен Go 1.26+)
 flutter build windows --release      # собрать приложение
-# служба ставится автоматически при первом подключении (через UAC)
+tools/build-windows-installer.sh --version 0.6.0   # собрать MSI-установщик (WiX v3)
+# служба ставится установщиком; при ручном запуске бандла — при первом
+# подключении (через UAC), как раньше
 ```
 
 Требуется Windows 10 (сборка 17063+, для AF_UNIX-сокетов) и установленный
