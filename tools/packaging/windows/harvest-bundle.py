@@ -114,19 +114,18 @@ def main() -> int:
     body: list[str] = []
     emit_directory("", tree, refs, body, 3)
 
-    # Без XML-декларации: фрагмент встраивается в Product.wxs директивой
-    # <?include?>, а декларация допустима только в начале документа.
+    # Без XML-декларации и без корневого <Wix>: фрагмент встраивается прямо в
+    # Product.wxs директивой <?include?>, то есть оказывается внутри <Wix>.
     lines = [
         "<!-- СГЕНЕРИРОВАНО harvest-bundle.py — не редактировать вручную. -->",
-        '<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">',
-        "  <Fragment>",
-        '    <DirectoryRef Id="APPFOLDER">',
+        "<Fragment>",
+        '  <DirectoryRef Id="APPFOLDER">',
         *body,
-        "    </DirectoryRef>",
-        '    <ComponentGroup Id="AppFiles">',
+        "  </DirectoryRef>",
+        '  <ComponentGroup Id="AppFiles">',
     ]
-    lines += [f'      <ComponentRef Id="{ref}" />' for ref in refs]
-    lines += ["    </ComponentGroup>", "  </Fragment>", "</Wix>", ""]
+    lines += [f'    <ComponentRef Id="{ref}" />' for ref in refs]
+    lines += ["  </ComponentGroup>", "</Fragment>", ""]
 
     with open(args.output, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines))

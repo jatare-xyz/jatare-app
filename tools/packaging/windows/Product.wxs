@@ -18,30 +18,20 @@
   Переменные препроцессора (передаются -d из скрипта сборки):
     Version          — версия вида X.Y.Z (Product/@Version);
     SourceDir        — каталог собранного бандла (build/windows/x64/runner/Release);
-    GeneratedBundle  — сгенерированный список файлов бандла (фрагменты WiX);
+    GeneratedBundle  — сгенерированный список файлов бандла (WiX-фрагмент);
     IconPath         — app_icon.ico (значок в «Пуск» и в списке программ);
     LicenseRtf       — лицензионное соглашение для экрана EULA.
 
   UpgradeCode менять нельзя: он связывает версии одного продукта. ProductCode
   генерируется автоматически (Id="*") для каждой сборки — так работает
   MajorUpgrade.
+
+  Порядок элементов диктует схема WiX: сначала идёт <Product> (главный
+  элемент), затем вспомогательные <Fragment> (дерево каталогов и
+  сгенерированный список файлов). Ссылки между фрагментами WiX разрешает на
+  этапе линковки.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-
-  <!-- Каталог установки. Совпадает с путём, который helper считает «системным»
-       (%ProgramFiles%\Jatare\jatare-helper.exe), поэтому служба, поставленная
-       установщиком, и служба, поставленная приложением через UAC, — это одна и
-       та же служба с тем же путём. -->
-  <Directory Id="TARGETDIR" Name="SourceDir">
-    <Directory Id="ProgramFiles64Folder">
-      <Directory Id="APPFOLDER" Name="Jatare" />
-    </Directory>
-    <!-- Общее меню «Пуск» (все пользователи): установка машинная, поэтому ярлык
-         должен быть виден всем, а не только установившему пользователю. -->
-    <Directory Id="CommonProgramsFolder">
-      <Directory Id="JatareProgramMenu" Name="Jatare" />
-    </Directory>
-  </Directory>
 
   <Product Id="*"
            Name="Jatare"
@@ -70,6 +60,8 @@
 
     <MediaTemplate EmbedCab="yes" />
 
+    <!-- Идентификатор значка оканчивается на .exe: этого требует ICE50, потому
+         что ярлык ведёт на .exe. -->
     <Icon Id="Jatare.exe" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="Jatare.exe" />
     <Property Id="ARPHELPLINK" Value="https://jatare.xyz/" />
@@ -132,7 +124,7 @@
       </Component>
     </DirectoryRef>
 
-    <Feature Id="MainFeature" Title="Jatare" Level="1" AllowAbsent="no">
+    <Feature Id="MainFeature" Title="Jatare" Level="1">
       <!-- Все файлы бандла (flutter_assets, плагины, wintun.dll и т. д.) —
            генерируются скриптом сборки. -->
       <ComponentGroupRef Id="AppFiles" />
@@ -143,7 +135,23 @@
     <UIRef Id="WixUI_InstallDir" />
   </Product>
 
-  <!-- Сгенерированный список файлов бандла (harvest-bundle.py) — отдельный
-       <Fragment> на верхнем уровне, поэтому include вне <Product>. -->
+  <!-- Дерево каталогов установки. Совпадает с путём, который helper считает
+       «системным» (%ProgramFiles%\Jatare\jatare-helper.exe), поэтому служба,
+       поставленная установщиком, и служба, поставленная приложением через
+       UAC, — это одна и та же служба с тем же путём. -->
+  <Fragment>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="APPFOLDER" Name="Jatare" />
+      </Directory>
+      <!-- Общее меню «Пуск» (все пользователи): установка машинная, поэтому
+           ярлык должен быть виден всем, а не только установившему пользователю. -->
+      <Directory Id="CommonProgramsFolder">
+        <Directory Id="JatareProgramMenu" Name="Jatare" />
+      </Directory>
+    </Directory>
+  </Fragment>
+
+  <!-- Сгенерированный список файлов бандла (harvest-bundle.py) — тоже <Fragment>. -->
   <?include "$(var.GeneratedBundle)"?>
 </Wix>
