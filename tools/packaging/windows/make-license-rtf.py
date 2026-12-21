@@ -14,6 +14,15 @@
 
 import argparse
 import re
+import sys
+
+# На Windows stdout по умолчанию в cp1252, и русский текст в print() падает с
+# UnicodeEncodeError. Принудительно переводим потоки в UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
 
 
 def escape(text: str) -> str:

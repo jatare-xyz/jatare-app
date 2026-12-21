@@ -25,6 +25,15 @@ import os
 import sys
 import uuid
 
+# На Windows stdout/stderr по умолчанию в cp1252, и русский текст в print()
+# падает с UnicodeEncodeError (в CI это ломало сборку MSI). Принудительно
+# переводим потоки в UTF-8 с заменой непечатаемых символов.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 # Пространство имён для детерминированных GUID. Менять нельзя: от него зависят
 # идентификаторы компонентов между сборками.
 GUID_NAMESPACE = uuid.UUID("5bb9fdb5-b68e-40be-9c07-b1cd5f46fca8")
