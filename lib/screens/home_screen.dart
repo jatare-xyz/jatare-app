@@ -116,6 +116,7 @@ class _ConnectPanel extends ConsumerWidget {
     final controller = ref.read(tunnelControllerProvider.notifier);
     final isUp = tunnel.isUp;
     final busy = tunnel.isBusy;
+    final address = tunnel.address;
 
     return JatareCard(
       padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
@@ -133,6 +134,10 @@ class _ConnectPanel extends ConsumerWidget {
             style: TextStyle(color: p.muted, fontSize: 14),
             textAlign: TextAlign.center,
           ),
+          if (isUp && address != null && address.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _TunnelAddressRow(address: address),
+          ],
           if (tunnel.error != null) ...[
             const SizedBox(height: 14),
             Container(
@@ -268,6 +273,38 @@ class _StatusRing extends StatelessWidget {
               ),
             ),
           JatareMark(size: 62, color: active ? JatareColors.ink : p.text),
+        ],
+      ),
+    );
+  }
+}
+
+/// Строка с IP-адресом подключённого интерфейса туннеля.
+class _TunnelAddressRow extends StatelessWidget {
+  const _TunnelAddressRow({required this.address});
+
+  final String address;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = JatarePalette.of(context);
+    // Адрес приходит в CIDR (`10.8.3.3/32`) — для показа оставляем только IP.
+    final ip = address.contains('/') ? address.split('/').first : address;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: p.soft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.language_rounded, size: 14, color: p.muted),
+          const SizedBox(width: 6),
+          Text(
+            'Ваш IP: $ip',
+            style: TextStyle(color: p.muted, fontSize: 13),
+          ),
         ],
       ),
     );

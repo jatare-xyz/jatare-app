@@ -58,7 +58,7 @@ func handleCommand(t *tunnel, req *request, reply func(response)) bool {
 			reply(response{OK: false, Error: err.Error()})
 			return true
 		}
-		reply(response{OK: true, State: "up", SessionName: t.session()})
+		reply(response{OK: true, State: "up", SessionName: t.session(), TunnelAddress: t.address()})
 	case "down":
 		t.down()
 		reply(response{OK: true, State: "down"})
@@ -66,7 +66,7 @@ func handleCommand(t *tunnel, req *request, reply func(response)) bool {
 		rx, tx, hs := t.stats()
 		reply(response{OK: true, RxBytes: rx, TxBytes: tx, LastHandshakeMs: hs})
 	case "state":
-		reply(response{OK: true, State: t.state(), SessionName: t.session()})
+		reply(response{OK: true, State: t.state(), SessionName: t.session(), TunnelAddress: t.address()})
 	case "quit":
 		t.down()
 		reply(response{OK: true})

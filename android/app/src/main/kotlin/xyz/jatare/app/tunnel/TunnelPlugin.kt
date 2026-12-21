@@ -97,6 +97,7 @@ class TunnelPlugin :
             }
             "getState" -> result.success(TunnelManager.state.wire)
             "getSessionName" -> result.success(TunnelManager.sessionName)
+            "getTunnelAddress" -> result.success(TunnelManager.tunnelAddress)
             "getStats" -> result.success(statsMap())
             "getVpnStatus" -> result.success(vpnStatus())
             "listApps" -> result.success(SplitTunnel.listApps(context))

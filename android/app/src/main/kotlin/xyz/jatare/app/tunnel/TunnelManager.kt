@@ -89,6 +89,10 @@ object TunnelManager {
     val sessionName: String?
         get() = currentParams?.sessionName
 
+    /** IP-адрес интерфейса активного туннеля (`null`, если туннель опущен). */
+    val tunnelAddress: String?
+        get() = currentParams?.address
+
     private fun publish(newState: TunnelState, error: String? = null) {
         state = newState
         lastError = error

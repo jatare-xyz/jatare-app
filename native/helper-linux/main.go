@@ -72,6 +72,7 @@ type response struct {
 	Error           string `json:"error,omitempty"`
 	State           string `json:"state,omitempty"`
 	SessionName     string `json:"sessionName,omitempty"`
+	TunnelAddress   string `json:"tunnelAddress,omitempty"`
 	RxBytes         int64  `json:"rxBytes,omitempty"`
 	TxBytes         int64  `json:"txBytes,omitempty"`
 	LastHandshakeMs int64  `json:"lastHandshakeMs,omitempty"`
@@ -104,6 +105,11 @@ type tunnel struct {
 	// после перезапуска GUI (а демон продолжает жить) восстановить подпись
 	// активного сервера — иначе UI показал бы «Не подключено» без названия.
 	sessionName string
+
+	// tunnelAddress — IP-адрес интерфейса туннеля (например, `10.8.3.3/32`),
+	// переданный GUI при `up`. Как и sessionName, восстанавливается после
+	// перезапуска GUI, чтобы UI мог показать адрес подключённого интерфейса.
+	tunnelAddress string
 
 	table  int
 	haveV4 bool
@@ -212,6 +218,7 @@ func (t *tunnel) up(req *request) error {
 	t.tunDev = tunDev
 	t.ifName = realName
 	t.sessionName = req.SessionName
+	t.tunnelAddress = firstAddress(req.Addresses)
 	t.table = table
 	t.haveV4 = haveV4
 	t.haveV6 = haveV6
@@ -377,6 +384,7 @@ func (t *tunnel) downLocked() {
 	t.haveV4 = false
 	t.haveV6 = false
 	t.sessionName = ""
+	t.tunnelAddress = ""
 }
 
 func (t *tunnel) removeDefaultRoute(proto, ifName string) {
@@ -477,6 +485,26 @@ func (t *tunnel) session() string {
 	return t.sessionName
 }
 
+// address возвращает IP-адрес интерфейса туннеля (пусто, если туннель опущен).
+func (t *tunnel) address() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.dev == nil {
+		return ""
+	}
+	return t.tunnelAddress
+}
+
+// firstAddress выбирает первый непустой адрес из списка адресов интерфейса.
+func firstAddress(addresses []string) string {
+	for _, a := range addresses {
+		if a = strings.TrimSpace(a); a != "" {
+			return a
+		}
+	}
+	return ""
+}
+
 // installSelf и installServiceOnly живут в install.go.
 
 func main() {
@@ -542,7 +570,7 @@ func main() {
 				reply(response{OK: false, Error: err.Error()})
 				continue
 			}
-			reply(response{OK: true, State: "up", SessionName: t.session()})
+			reply(response{OK: true, State: "up", SessionName: t.session(), TunnelAddress: t.address()})
 		case "down":
 			t.down()
 			reply(response{OK: true, State: "down"})
@@ -550,7 +578,7 @@ func main() {
 			rx, tx, hs := t.stats()
 			reply(response{OK: true, RxBytes: rx, TxBytes: tx, LastHandshakeMs: hs})
 		case "state":
-			reply(response{OK: true, State: t.state(), SessionName: t.session()})
+			reply(response{OK: true, State: t.state(), SessionName: t.session(), TunnelAddress: t.address()})
 		case "quit":
 			t.down()
 			reply(response{OK: true})
