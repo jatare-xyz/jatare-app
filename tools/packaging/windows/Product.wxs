@@ -66,14 +66,29 @@
     <Property Id="ARPPRODUCTICON" Value="Jatare.exe" />
     <Property Id="ARPHELPLINK" Value="https://jatare.xyz/" />
     <Property Id="ARPURLINFOABOUT" Value="https://jatare.xyz/" />
-    <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- ARPNOMODIFY (скрыть кнопку «Изменить» в «Установка и удаление
+         программ») задаёт сама библиотека WixUI_InstallDir (Value="1").
+         Свой <Property Id="ARPNOMODIFY"> здесь дублировал бы символ и ронял
+         линковку: light → LGHT0091 (Duplicate symbol 'Property:ARPNOMODIFY'). -->
 
     <!-- Экран «Конечная папка» меняет именно APPFOLDER. -->
     <Property Id="WIXUI_INSTALLDIR" Value="APPFOLDER" />
 
-    <!-- Приложение требует Windows 10 (AF_UNIX-сокеты — сборка 17063+;
-         VersionNT = 1000 для Windows 10/11). -->
-    <Condition Message="!(loc.Windows10Required)">Installed OR VersionNT &gt;= 1000</Condition>
+    <!-- Приложение требует Windows 10 (AF_UNIX-сокеты — сборка 17063+).
+         Проверяем не VersionNT, а реальный номер сборки ОС из реестра:
+         VersionNT выводится из манифеста совместимости вызывающего процесса и
+         без явного supportedOS для Windows 10 система «врёт» про версию
+         (отдаёт 603 = Windows 8.1), из-за чего установка на Windows 11
+         ошибочно блокировалась сообщением «требуется Windows 10 или новее».
+         CurrentBuildNumber — надёжный признак: 10240 = первая сборка
+         Windows 10, 22000+ = Windows 11. Значение читает AppSearch, который
+         в обеих последовательностях выполняется до LaunchConditions. -->
+    <Property Id="WINDOWSBUILDNUMBER" Secure="yes">
+      <RegistrySearch Id="WindowsBuildNumberSearch" Root="HKLM"
+                      Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" />
+    </Property>
+    <Condition Message="!(loc.Windows10Required)">Installed OR WINDOWSBUILDNUMBER &gt;= 10240</Condition>
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
 
@@ -102,8 +117,15 @@
                         Type="ownProcess"
                         Start="auto"
                         ErrorControl="normal"
-                        Vital="yes" />
+                        Vital="yes"
+                        Arguments="service" />
+        <!-- Start="install" — служба запускается сразу при установке, чтобы
+             сокет %ProgramData%\Jatare\tunnel.sock появился до первого
+             подключения из приложения (иначе оно зовёт UAC-самоустановку).
+             Без Arguments="service" SCM запускал бы helper без аргументов, и
+             тот уходил бы в отладочный режим stdin/stdout вместо службы. -->
         <ServiceControl Id="scJatareHelper" Name="jatare-helper"
+                        Start="install"
                         Stop="uninstall" Remove="uninstall" Wait="yes" />
       </Component>
     </DirectoryRef>

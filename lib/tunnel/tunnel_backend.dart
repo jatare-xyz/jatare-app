@@ -46,6 +46,10 @@ abstract class TunnelBackend {
   /// Имя активной сессии туннеля. `null`, если туннель опущен.
   Future<String?> sessionName();
 
+  /// IP-адрес активного интерфейса туннеля (`10.8.3.3/32`). `null`, если
+  /// туннель опущен или адрес неизвестен.
+  Future<String?> tunnelAddress();
+
   /// Текущая статистика.
   Future<TunnelStats> stats();
 

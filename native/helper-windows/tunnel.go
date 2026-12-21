@@ -57,6 +57,10 @@ type tunnel struct {
 	// после перезапуска GUI (а служба продолжает жить) восстановить подпись
 	// активного сервера — иначе UI показал бы «Не подключено» без названия.
 	sessionName string
+
+	// tunnelAddress — IP-адрес интерфейса туннеля (`10.8.3.3/32`), переданный
+	// GUI при `up`. Как и sessionName, восстанавливается после перезапуска GUI.
+	tunnelAddress string
 }
 
 // up поднимает туннель по конфигу из приложения.
@@ -124,6 +128,7 @@ func (t *tunnel) up(req *request) error {
 	t.luid = luid
 	t.ifName = ifName
 	t.sessionName = req.SessionName
+	t.tunnelAddress = firstAddress(req.Addresses)
 
 	if err := t.configure(req); err != nil {
 		t.downLocked()
@@ -267,6 +272,7 @@ func (t *tunnel) downLocked() {
 	t.luid = 0
 	t.ifName = ""
 	t.sessionName = ""
+	t.tunnelAddress = ""
 }
 
 // stats читает статистику из ядра через UAPI get.
@@ -317,6 +323,26 @@ func (t *tunnel) session() string {
 		return ""
 	}
 	return t.sessionName
+}
+
+// address возвращает IP-адрес интерфейса туннеля (пусто, если туннель опущен).
+func (t *tunnel) address() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.dev == nil {
+		return ""
+	}
+	return t.tunnelAddress
+}
+
+// firstAddress выбирает первый непустой адрес из списка адресов интерфейса.
+func firstAddress(addresses []string) string {
+	for _, a := range addresses {
+		if a = strings.TrimSpace(a); a != "" {
+			return a
+		}
+	}
+	return ""
 }
 
 // physicalInterfaceIndex определяет индекс физического интерфейса, через который

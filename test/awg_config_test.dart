@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jatare_app/api/models.dart';
+import 'package:jatare_app/state/tunnel.dart';
 import 'package:jatare_app/tunnel/awg_config.dart';
-import 'package:jatare_app/tunnel/jatare_tunnel.dart';
 
 void main() {
   group('base64KeyToHex', () {
@@ -150,6 +150,38 @@ void main() {
     test('Always-on у другого приложения — конфликт', () {
       const conflict = VpnConflict(alwaysOnOtherApp: true);
       expect(conflict.hasConflict, isTrue);
+    });
+  });
+
+  group('TunnelStatus.address', () {
+    test('берёт адрес из активного конфига', () {
+      const status = TunnelStatus(
+        state: TunnelState.up,
+        activeConfig: VpnConfig(
+          id: 1,
+          server: ConfigServer(id: 1),
+          address: '10.8.3.3/32',
+        ),
+      );
+      expect(status.address, '10.8.3.3/32');
+    });
+
+    test('без конфига использует адрес нативного слоя', () {
+      const status = TunnelStatus(
+        state: TunnelState.up,
+        tunnelAddress: '10.9.9.2/32',
+      );
+      expect(status.address, '10.9.9.2/32');
+    });
+
+    test('в отключённом состоянии адреса нет', () {
+      const status = TunnelStatus();
+      expect(status.address, isNull);
+    });
+
+    test('copyWith очищает адрес', () {
+      const status = TunnelStatus(tunnelAddress: '10.9.9.2/32');
+      expect(status.copyWith(clearTunnelAddress: true).tunnelAddress, isNull);
     });
   });
 }

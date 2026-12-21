@@ -127,6 +127,9 @@ class JatareTunnel {
   /// Имя активной сессии туннеля. `null`, если туннель опущен.
   Future<String?> sessionName() => _backend.sessionName();
 
+  /// IP-адрес активного интерфейса туннеля. `null`, если туннель опущен.
+  Future<String?> tunnelAddress() => _backend.tunnelAddress();
+
   /// Текущая статистика.
   Future<TunnelStats> stats() => _backend.stats();
 
@@ -172,6 +175,9 @@ class _UnsupportedBackend implements TunnelBackend {
 
   @override
   Future<String?> sessionName() async => null;
+
+  @override
+  Future<String?> tunnelAddress() async => null;
 
   @override
   Future<TunnelStats> stats() async => const TunnelStats();

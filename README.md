@@ -222,7 +222,17 @@ tools/build-windows-installer.sh --version 0.6.0   # собрать MSI-уста
 
 Требуется Windows 10 (сборка 17063+, для AF_UNIX-сокетов) и установленный
 драйвер Wintun (кладётся в бандл и ставится вместе со службой). Трей —
-системный (`Shell_NotifyIcon`).
+системный (`Shell_NotifyIcon`). Установщик проверяет версию ОС по номеру
+сборки из реестра (`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber`),
+а не по свойству `VersionNT` — последнее ненадёжно на Windows 10/11.
+
+**Диагностика.** Служба пишет лог в `%ProgramData%\Jatare\helper.log`, сокет —
+`%ProgramData%\Jatare\tunnel.sock`. Если после установки служба не запустилась
+(`Get-Service jatare-helper` не `Running`), приложение уходит в
+непривилегированный fallback и падает при создании TUN с
+«Access is denied» — переустановите MSI. Служба должна запускаться сразу при
+установке (`ServiceControl Start="install"`), а её ImagePath обязан включать
+аргумент `service`.
 
 ### Иконки и сплэш
 
@@ -266,6 +276,12 @@ tools/         сборка нативных компонентов и икон�
   build-all.sh     сборка всех платформ (Linux + Android + Windows) в dist/
   packaging/       скрипты и шаблоны упаковки
 ```
+
+## Лицензия
+
+Приложение распространяется по лицензии **MIT** — см. файл [`LICENSE`](LICENSE).
+Метаданные пакетов (deb/rpm/pacman/AppStream) получают SPDX-идентификатор `MIT`
+(значение `LICENSE_ID`, можно переопределить при сборке).
 
 ## Лицензии стороннего кода
 

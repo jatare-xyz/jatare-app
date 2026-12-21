@@ -77,6 +77,10 @@ class MethodChannelBackend implements TunnelBackend {
       _method.invokeMethod<String>('getSessionName');
 
   @override
+  Future<String?> tunnelAddress() =>
+      _method.invokeMethod<String>('getTunnelAddress');
+
+  @override
   Future<TunnelStats> stats() async {
     final map = await _method.invokeMethod<Map<Object?, Object?>>('getStats');
     return map == null ? const TunnelStats() : TunnelStats.fromMap(map);

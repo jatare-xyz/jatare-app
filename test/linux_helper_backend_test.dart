@@ -16,6 +16,7 @@ class _FakeDaemon {
   final List<Map<String, dynamic>> received = [];
   String state = 'down';
   String sessionName = '';
+  String tunnelAddress = '';
 
   static Future<_FakeDaemon> start(String socketPath) async {
     final server = await ServerSocket.bind(
@@ -44,13 +45,28 @@ class _FakeDaemon {
       case 'up':
         state = 'up';
         sessionName = command['sessionName'] as String? ?? '';
-        return {'ok': true, 'state': 'up', 'sessionName': sessionName};
+        final addresses = command['addresses'] as List?;
+        tunnelAddress = (addresses != null && addresses.isNotEmpty)
+            ? addresses.first as String
+            : (command['address'] as String? ?? '');
+        return {
+          'ok': true,
+          'state': 'up',
+          'sessionName': sessionName,
+          'tunnelAddress': tunnelAddress,
+        };
       case 'down':
         state = 'down';
         sessionName = '';
+        tunnelAddress = '';
         return {'ok': true, 'state': 'down'};
       case 'state':
-        return {'ok': true, 'state': state, 'sessionName': sessionName};
+        return {
+          'ok': true,
+          'state': state,
+          'sessionName': sessionName,
+          'tunnelAddress': tunnelAddress,
+        };
       case 'stats':
         return {
           'ok': true,
@@ -121,6 +137,7 @@ void main() {
 
       expect(await backend.currentState(), TunnelState.up);
       expect(await backend.sessionName(), 'DE1');
+      expect(await backend.tunnelAddress(), '10.0.0.2/32');
       final up = daemon.received.firstWhere((c) => c['cmd'] == 'up');
       expect(up['sessionName'], 'DE1');
       expect(up['addresses'], ['10.0.0.2/32']);
@@ -144,6 +161,7 @@ void main() {
 
       expect(await backend.currentState(), TunnelState.down);
       expect(await backend.sessionName(), isNull);
+      expect(await backend.tunnelAddress(), isNull);
     });
 
     test('stats читает трафик и рукопожатие', () async {
@@ -161,12 +179,14 @@ void main() {
       // Демон уже поднял туннель (GUI перезапустили).
       daemon.state = 'up';
       daemon.sessionName = 'RU1';
+      daemon.tunnelAddress = '10.8.3.3/32';
 
       final backend = backendViaSocket();
       addTearDown(backend.dispose);
 
       expect(await backend.currentState(), TunnelState.up);
       expect(await backend.sessionName(), 'RU1');
+      expect(await backend.tunnelAddress(), '10.8.3.3/32');
     });
 
     test('по умолчанию конфликтов VPN нет', () async {

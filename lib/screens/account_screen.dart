@@ -12,6 +12,7 @@ import '../theme/jatare_theme.dart';
 import '../tunnel/jatare_tunnel.dart';
 import '../widgets/jatare_widgets.dart';
 import '../widgets/trial_offer.dart';
+import '../widgets/update_banner.dart';
 
 /// Экран аккаунта: профиль, подписка, тарифы, выход.
 class AccountScreen extends ConsumerWidget {
@@ -30,6 +31,7 @@ class AccountScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: [
+          const UpdateBanner(),
           JatareCard(
             padding: const EdgeInsets.all(20),
             child: Row(

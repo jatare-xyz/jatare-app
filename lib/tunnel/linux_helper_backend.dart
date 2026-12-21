@@ -68,6 +68,7 @@ class LinuxHelperBackend implements TunnelBackend {
 
   TunnelState _state = TunnelState.down;
   String? _sessionName;
+  String? _tunnelAddress;
 
   @override
   Stream<TunnelState> get stateStream => _states.stream;
@@ -122,6 +123,7 @@ class LinuxHelperBackend implements TunnelBackend {
         'sessionName': request.sessionName,
       });
       _sessionName = request.sessionName;
+      _tunnelAddress = request.address;
       _setState(TunnelState.up);
     } catch (e) {
       _setState(TunnelState.down);
@@ -145,6 +147,7 @@ class LinuxHelperBackend implements TunnelBackend {
       // Демон мог быть недоступен — всё равно показываем «отключено».
     } finally {
       _sessionName = null;
+      _tunnelAddress = null;
       _setState(TunnelState.down);
     }
   }
@@ -163,9 +166,14 @@ class LinuxHelperBackend implements TunnelBackend {
         final reply = await _send({'cmd': 'state'});
         final name = reply['sessionName'] as String?;
         if (name != null && name.isNotEmpty) _sessionName = name;
+        final address = reply['tunnelAddress'] as String?;
+        if (address != null && address.isNotEmpty) _tunnelAddress = address;
         final state = _stateFromName(reply['state'] as String?);
         _state = state;
-        if (state == TunnelState.down) _sessionName = null;
+        if (state == TunnelState.down) {
+          _sessionName = null;
+          _tunnelAddress = null;
+        }
         return state;
       } catch (_) {
         // Транспорт отвалился — сообщаем «down».
@@ -176,6 +184,9 @@ class LinuxHelperBackend implements TunnelBackend {
 
   @override
   Future<String?> sessionName() async => _sessionName;
+
+  @override
+  Future<String?> tunnelAddress() async => _tunnelAddress;
 
   @override
   Future<TunnelStats> stats() async {
@@ -486,6 +497,7 @@ class LinuxHelperBackend implements TunnelBackend {
     _transport = null;
     _viaSocket = false;
     _sessionName = null;
+    _tunnelAddress = null;
     _setState(TunnelState.down);
     _failPending('Соединение с туннелем закрыто.');
   }

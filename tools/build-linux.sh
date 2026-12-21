@@ -29,7 +29,7 @@ DO_BUILD=1
 BASE_IMAGE="${BASE_IMAGE:-debian:12}"
 FLUTTER_DIR="${FLUTTER_DIR:-/mnt/Storage/Flutter/flutter}"
 PUB_CACHE="${PUB_CACHE:-/mnt/Storage/toolchain/pub-cache}"
-LICENSE_ID="${LICENSE_ID:-proprietary}"
+LICENSE_ID="${LICENSE_ID:-MIT}"
 ARCH="x86_64"
 IMAGE="jatare-linux-packager:${BASE_IMAGE//[:\/]/_}"
 

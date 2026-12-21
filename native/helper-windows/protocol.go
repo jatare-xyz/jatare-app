@@ -37,6 +37,7 @@ type response struct {
 	Error           string `json:"error,omitempty"`
 	State           string `json:"state,omitempty"`
 	SessionName     string `json:"sessionName,omitempty"`
+	TunnelAddress   string `json:"tunnelAddress,omitempty"`
 	RxBytes         int64  `json:"rxBytes,omitempty"`
 	TxBytes         int64  `json:"txBytes,omitempty"`
 	LastHandshakeMs int64  `json:"lastHandshakeMs,omitempty"`

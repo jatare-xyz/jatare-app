@@ -20,6 +20,8 @@ package main
 import (
 	"fmt"
 	"os"
+
+	"golang.org/x/sys/windows/svc"
 )
 
 func main() {
@@ -46,7 +48,28 @@ func main() {
 		}
 	}
 
+	// Подкоманда не распознана (или её нет). Если процесс запущен SCM —
+	// значит служба установлена с «пустым» ImagePath (без аргумента `service`,
+	// как делал MSI до исправления) или иным способом без аргументов. В этом
+	// случае обязаны поднимать службу, иначе SCM будет считать её зависшей, а
+	// приложение — уходить в непривилегированный fallback (и падать с
+	// «Access is denied» при создании TUN).
+	if isWindowsService() {
+		if err := runService(); err != nil {
+			fmt.Fprintf(os.Stderr, "service: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	// Режим stdin/stdout (отладка): приложение запускает helper напрямую и
 	// общается построчным JSON. Служба этот путь не использует.
 	runStdio()
+}
+
+// isWindowsService сообщает, запущен ли процесс диспетчером служб (SCM).
+// Best-effort: при любой ошибке считаем, что это не служба.
+func isWindowsService() bool {
+	isService, err := svc.IsWindowsService()
+	return err == nil && isService
 }

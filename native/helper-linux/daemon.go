@@ -216,7 +216,7 @@ func (d *daemon) handle(req request, reply func(response)) bool {
 			reply(response{OK: false, Error: err.Error()})
 			return true
 		}
-		reply(response{OK: true, State: "up", SessionName: d.tunnel.session()})
+		reply(response{OK: true, State: "up", SessionName: d.tunnel.session(), TunnelAddress: d.tunnel.address()})
 	case "down":
 		d.tunnel.down()
 		reply(response{OK: true, State: "down"})
@@ -224,7 +224,7 @@ func (d *daemon) handle(req request, reply func(response)) bool {
 		rx, tx, hs := d.tunnel.stats()
 		reply(response{OK: true, RxBytes: rx, TxBytes: tx, LastHandshakeMs: hs})
 	case "state":
-		reply(response{OK: true, State: d.tunnel.state(), SessionName: d.tunnel.session()})
+		reply(response{OK: true, State: d.tunnel.state(), SessionName: d.tunnel.session(), TunnelAddress: d.tunnel.address()})
 	case "quit":
 		// В режиме демона `quit` (его шлёт GUI при выходе приложения)
 		// опускает туннель: «Выход» в трее = отключить VPN.

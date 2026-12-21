@@ -25,6 +25,7 @@ class TunnelStatus {
     this.error,
     this.activeConfig,
     this.sessionName,
+    this.tunnelAddress,
   });
 
   final TunnelState state;
@@ -36,12 +37,21 @@ class TunnelStatus {
   /// когда приложение перезапустили, а туннель остался поднятым системой.
   final String? sessionName;
 
+  /// IP-адрес активного интерфейса туннеля (`10.8.3.3/32`). Известен, пока
+  /// туннель поднят; после перезапуска приложения восстанавливается от
+  /// нативного слоя.
+  final String? tunnelAddress;
+
   bool get isUp => state == TunnelState.up;
   bool get isBusy =>
       state == TunnelState.connecting || state == TunnelState.disconnecting;
 
   /// Подпись сервера под кнопкой: полный конфиг, иначе имя сессии.
   String? get serverLabel => activeConfig?.server.displayName ?? sessionName;
+
+  /// IP-адрес интерфейса туннеля: из полного конфига, иначе — сохранённый
+  /// нативным слоем. `null`, если неизвестен или туннель опущен.
+  String? get address => activeConfig?.address ?? tunnelAddress;
 
   TunnelStatus copyWith({
     TunnelState? state,
@@ -52,6 +62,8 @@ class TunnelStatus {
     bool clearConfig = false,
     String? sessionName,
     bool clearSessionName = false,
+    String? tunnelAddress,
+    bool clearTunnelAddress = false,
   }) =>
       TunnelStatus(
         state: state ?? this.state,
@@ -61,6 +73,9 @@ class TunnelStatus {
         sessionName: clearSessionName
             ? null
             : (sessionName ?? this.sessionName),
+        tunnelAddress: clearTunnelAddress
+            ? null
+            : (tunnelAddress ?? this.tunnelAddress),
       );
 }
 
@@ -95,11 +110,13 @@ class TunnelController extends Notifier<TunnelStatus> {
       final nativeState = await tunnel.currentState();
       if (nativeState == TunnelState.up) {
         final name = await tunnel.sessionName();
+        final address = await tunnel.tunnelAddress();
         final stats = await tunnel.stats();
         state = state.copyWith(
           state: TunnelState.up,
           stats: stats,
           sessionName: name,
+          tunnelAddress: address,
         );
         _startStats();
       } else if (nativeState == TunnelState.down &&
@@ -166,6 +183,7 @@ class TunnelController extends Notifier<TunnelStatus> {
         state: TunnelState.up,
         activeConfig: config,
         sessionName: config.server.displayName,
+        tunnelAddress: config.address,
       );
       _startStats();
     } catch (e) {
