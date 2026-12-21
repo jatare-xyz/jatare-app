@@ -117,8 +117,15 @@
                         Type="ownProcess"
                         Start="auto"
                         ErrorControl="normal"
-                        Vital="yes" />
+                        Vital="yes"
+                        Arguments="service" />
+        <!-- Start="install" — служба запускается сразу при установке, чтобы
+             сокет %ProgramData%\Jatare\tunnel.sock появился до первого
+             подключения из приложения (иначе оно зовёт UAC-самоустановку).
+             Без Arguments="service" SCM запускал бы helper без аргументов, и
+             тот уходил бы в отладочный режим stdin/stdout вместо службы. -->
         <ServiceControl Id="scJatareHelper" Name="jatare-helper"
+                        Start="install"
                         Stop="uninstall" Remove="uninstall" Wait="yes" />
       </Component>
     </DirectoryRef>

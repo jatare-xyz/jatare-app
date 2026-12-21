@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jatare_app/tunnel/tunnel_types.dart';
 import 'package:jatare_app/tunnel/windows_helper_backend.dart';
-
 /// Тестовый демон-заглушка: слушает Unix-сокет и отвечает по тому же
 /// JSON-протоколу, что и служба helper'а на Windows.
 class _FakeDaemon {
@@ -220,6 +219,36 @@ void main() {
       addTearDown(backend.dispose);
       expect(backend.splitTunnelSupported, isFalse);
       expect(backend.listApps(), completion(isEmpty));
+    });
+  });
+
+  group('windowsFriendlyError', () {
+    test('через сокет службы текст не меняется', () {
+      const raw = 'не удалось создать TUN: Error creating interface: '
+          'Access is denied.';
+      expect(windowsFriendlyError(raw, viaSocket: true), raw);
+    });
+
+    test('без службы «Access is denied» дополняется подсказкой', () {
+      const raw = 'не удалось создать TUN: Error creating interface: '
+          'Access is denied.';
+      final message = windowsFriendlyError(raw, viaSocket: false);
+      expect(message, contains('служба Jatare не запущена'));
+      expect(message, contains('права администратора'));
+      expect(message, contains(raw));
+    });
+
+    test('без службы русская формулировка тоже распознаётся', () {
+      final message = windowsFriendlyError(
+        'не удалось создать TUN: отказано в доступе',
+        viaSocket: false,
+      );
+      expect(message, contains('служба Jatare не запущена'));
+    });
+
+    test('прочие ошибки не меняются', () {
+      const raw = 'ядро отвергло конфиг: invalid key';
+      expect(windowsFriendlyError(raw, viaSocket: false), raw);
     });
   });
 }

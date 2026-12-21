@@ -124,17 +124,26 @@ func ensureService(exePath string) error {
 	}
 	defer m.Disconnect()
 
+	// ImagePath обязан включать аргумент `service`: SCM запускает helper без
+	// него, и тот уходит в отладочный режим stdin/stdout вместо службы. Именно
+	// так ломался MSI до исправления — служба устанавливалась, но не отвечала.
+	// Задаём путь и здесь, чтобы UpdateConfig приводил в порядок уже
+	// установленную сломанную службу.
+	binaryPath := fmt.Sprintf("\"%s\" service", exePath)
+
 	cfg := mgr.Config{
-		StartType:    mgr.StartAutomatic,
-		ErrorControl: mgr.ErrorNormal,
-		DisplayName:  serviceDisplayName,
-		Description:  serviceDescription,
+		ServiceType:    windows.SERVICE_WIN32_OWN_PROCESS,
+		StartType:      mgr.StartAutomatic,
+		ErrorControl:   mgr.ErrorNormal,
+		BinaryPathName: binaryPath,
+		DisplayName:    serviceDisplayName,
+		Description:    serviceDescription,
 	}
 
 	svcHandle, err := m.OpenService(serviceName)
 	if err == nil {
 		// Служба уже есть — обновляем конфигурацию и перезапускаем, чтобы
-		// подхватить новый бинарник.
+		// подхватить новый бинарник и починить ImagePath.
 		defer svcHandle.Close()
 		if err := svcHandle.UpdateConfig(cfg); err != nil {
 			return fmt.Errorf("обновление конфигурации службы: %w", err)

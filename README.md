@@ -226,6 +226,14 @@ tools/build-windows-installer.sh --version 0.6.0   # собрать MSI-уста
 сборки из реестра (`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber`),
 а не по свойству `VersionNT` — последнее ненадёжно на Windows 10/11.
 
+**Диагностика.** Служба пишет лог в `%ProgramData%\Jatare\helper.log`, сокет —
+`%ProgramData%\Jatare\tunnel.sock`. Если после установки служба не запустилась
+(`Get-Service jatare-helper` не `Running`), приложение уходит в
+непривилегированный fallback и падает при создании TUN с
+«Access is denied» — переустановите MSI. Служба должна запускаться сразу при
+установке (`ServiceControl Start="install"`), а её ImagePath обязан включать
+аргумент `service`.
+
 ### Иконки и сплэш
 
 Иконка приложения и знак для сплэша генерируются из фирменных SVG:

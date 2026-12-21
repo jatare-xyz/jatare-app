@@ -120,11 +120,20 @@ class WindowsHelperBackend implements TunnelBackend {
       });
       _sessionName = request.sessionName;
       _setState(TunnelState.up);
+    } on TunnelException catch (e) {
+      _setState(TunnelState.down);
+      throw TunnelException(_friendlyError(e.message));
     } catch (e) {
       _setState(TunnelState.down);
       rethrow;
     }
   }
+
+  /// Поясняет типовую ошибку прав. Если служба не поднята, helper запускается
+  /// без прав администратора и падает при создании TUN с «Access is denied» —
+  /// вместо сырого текста подсказываем, что делать.
+  String _friendlyError(String message) =>
+      windowsFriendlyError(message, viaSocket: _viaSocket);
 
   @override
   Future<void> disconnect() async {
@@ -524,6 +533,21 @@ class WindowsHelperBackend implements TunnelBackend {
         return TunnelState.down;
     }
   }
+}
+
+/// Поясняет типовую ошибку прав при поднятии туннеля.
+///
+/// Если служба не поднята (`viaSocket == false`), helper запускается без прав
+/// администратора и падает при создании TUN с `ERROR_ACCESS_DENIED`
+/// («Access is denied»). В этом случае к сырому тексту добавляем подсказку.
+/// Чистая функция — покрыта тестами.
+String windowsFriendlyError(String message, {required bool viaSocket}) {
+  final denied = message.contains('Access is denied') ||
+      message.contains('отказано в доступе');
+  if (!denied || viaSocket) return message;
+  return 'Не удалось поднять туннель: служба Jatare не запущена, а без неё '
+      'нужны права администратора. Переустановите приложение или запустите '
+      'его от имени администратора.\n($message)';
 }
 
 /// Транспорт к helper'у: сокет службы или процесс (fallback).

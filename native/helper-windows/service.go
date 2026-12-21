@@ -202,7 +202,25 @@ func (s *jatareService) serveConn(conn net.Conn) {
 
 // runService запускает helper как службу Windows.
 func runService() error {
+	// Служба не имеет консоли, и stderr отбрасывается — без файла лога сбой
+	// запуска (например, занятый сокет) неотлаживаем. Пишем в
+	// %ProgramData%\Jatare\helper.log (best-effort: при ошибке остаётся stderr).
+	setupServiceLog()
 	return svc.Run(serviceName, &jatareService{tunnel: &tunnel{}})
+}
+
+// setupServiceLog направляет лог службы в файл `%ProgramData%\Jatare\helper.log`.
+func setupServiceLog() {
+	dir := dataDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "helper.log"),
+		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return
+	}
+	log.SetOutput(f)
 }
 
 // allowAllOnSocket выставляет на файл сокета DACL, разрешающую всем
