@@ -82,8 +82,18 @@ rm -f "$OUT"
 if command -v zip >/dev/null 2>&1; then
   ( cd "$BUNDLE" && zip -r -q "$OUT" . )
 else
+  # Шаг CI выполняется в Git Bash (MSYS), где пути имеют вид `/d/a/...`, а
+  # PowerShell/Compress-Archive таких путей не понимает (читает их как
+  # `\d\a\...`). Переводим в Windows-формат через cygpath.
+  if command -v cygpath >/dev/null 2>&1; then
+    WIN_BUNDLE="$(cygpath -w "$BUNDLE")"
+    WIN_OUT="$(cygpath -w "$OUT")"
+  else
+    WIN_BUNDLE="$BUNDLE"
+    WIN_OUT="$OUT"
+  fi
   powershell.exe -NoProfile -NonInteractive -Command \
-    "Compress-Archive -Path '$BUNDLE\\*' -DestinationPath '$OUT' -Force"
+    "Compress-Archive -Path '$WIN_BUNDLE\\*' -DestinationPath '$WIN_OUT' -Force"
 fi
 [ -f "$OUT" ] || { echo "!! не удалось создать архив: $OUT" >&2; exit 1; }
 write_sha256() {
