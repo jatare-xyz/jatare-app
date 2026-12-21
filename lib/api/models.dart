@@ -152,6 +152,38 @@ class TrialResult {
       );
 }
 
+/// Последний релиз приложения (`GET /app/release`) — проверка обновлений.
+class AppRelease {
+  const AppRelease({
+    this.version = '',
+    this.releaseUrl = '',
+    this.downloadUrl = '',
+    this.pageUrl = '',
+  });
+
+  /// Версия последнего релиза (`0.5.2`). Пусто — релиза нет или GitHub недоступен.
+  final String version;
+
+  /// Страница релиза на GitHub.
+  final String releaseUrl;
+
+  /// Прямая ссылка на файл для платформы (APK/MSI) или страница скачивания.
+  final String downloadUrl;
+
+  /// Страница скачивания на сайте (`/download/`).
+  final String pageUrl;
+
+  factory AppRelease.fromJson(Map<String, dynamic> json) => AppRelease(
+        version: json['version'] as String? ?? '',
+        releaseUrl: json['release_url'] as String? ?? '',
+        downloadUrl: json['download_url'] as String? ?? '',
+        pageUrl: json['page_url'] as String? ?? '',
+      );
+
+  /// Есть ли данные о релизе (можно сравнивать версии).
+  bool get hasRelease => version.isNotEmpty;
+}
+
 /// Тариф (`GET /plans`).
 class Plan {
   const Plan({

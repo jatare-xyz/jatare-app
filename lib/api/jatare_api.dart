@@ -188,6 +188,17 @@ class JatareApi {
         .toList(growable: false);
   }
 
+  /// Последний релиз приложения для проверки обновления. Публичный эндпоинт:
+  /// доступен до входа. `os` — операционная система приложения.
+  Future<AppRelease> appRelease({String? os}) async {
+    final json = await _get(
+      '/app/release',
+      query: {if (os != null && os.isNotEmpty) 'os': os},
+      authorized: false,
+    );
+    return AppRelease.fromJson(json);
+  }
+
   // --- Серверы ---
 
   Future<List<VpnServer>> servers() async {

@@ -219,4 +219,27 @@ void main() {
       expect(server.isAvailable, isTrue);
     });
   });
+
+  group('AppRelease', () {
+    test('разбирает ответ о релизе', () {
+      final release = AppRelease.fromJson({
+        'version': '0.5.2',
+        'release_url': 'https://github.com/jatare-xyz/jatare-app/releases/tag/v0.5.2',
+        'download_url': 'https://github.com/jatare-xyz/jatare-app/releases/'
+            'download/v0.5.2/jatare-0.5.2-1-android.apk',
+        'page_url': 'https://jatare.xyz/download/',
+      });
+      expect(release.version, '0.5.2');
+      expect(release.hasRelease, isTrue);
+      expect(release.downloadUrl, contains('.apk'));
+      expect(release.pageUrl, 'https://jatare.xyz/download/');
+    });
+
+    test('терпим к пустому ответу (нет релиза)', () {
+      final release = AppRelease.fromJson(const {});
+      expect(release.version, isEmpty);
+      expect(release.hasRelease, isFalse);
+      expect(release.downloadUrl, isEmpty);
+    });
+  });
 }

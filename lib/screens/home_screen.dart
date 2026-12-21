@@ -10,6 +10,7 @@ import '../theme/jatare_logo.dart';
 import '../theme/jatare_theme.dart';
 import '../widgets/jatare_widgets.dart';
 import '../widgets/trial_offer.dart';
+import '../widgets/update_banner.dart';
 
 /// Главный экран: состояние подключения, выбранный сервер, статистика.
 class HomeScreen extends ConsumerWidget {
@@ -44,6 +45,7 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
+            const UpdateBanner(),
             if (customer != null)
               Text(
                 'Здравствуйте, ${customer.displayName}',
