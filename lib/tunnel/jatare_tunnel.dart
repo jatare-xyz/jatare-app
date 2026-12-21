@@ -9,6 +9,7 @@ import 'method_channel_backend.dart';
 import 'split_tunnel.dart';
 import 'tunnel_backend.dart';
 import 'tunnel_types.dart';
+import 'windows_helper_backend.dart';
 
 export 'tunnel_types.dart'
     show TunnelState, TunnelStats, VpnConflict, TunnelConnectRequest,
@@ -21,7 +22,8 @@ export 'split_tunnel.dart'
 ///
 /// Выбирает платформенный бэкенд:
 ///  - Android — `MethodChannelBackend` (Kotlin `VpnService` + `amneziawg-go`);
-///  - Linux — `LinuxHelperBackend` (привилегированный helper через `pkexec`);
+///  - Linux — `LinuxHelperBackend` (привилегированный helper через `pkexec`/сокет);
+///  - Windows — `WindowsHelperBackend` (служба + Unix-сокет);
 ///  - остальные платформы — заглушка, методы бросают [UnsupportedError].
 ///
 /// Общая логика (резолв адреса узла, сборка UAPI-строки) живёт здесь, бэкенды
@@ -35,13 +37,14 @@ class JatareTunnel {
     if (kIsWeb) return _UnsupportedBackend();
     if (Platform.isAndroid) return MethodChannelBackend();
     if (Platform.isLinux) return LinuxHelperBackend();
+    if (Platform.isWindows) return WindowsHelperBackend();
     return _UnsupportedBackend();
   }
 
   /// Поддерживается ли нативный туннель на текущей платформе.
   static bool get isSupported {
     if (kIsWeb) return false;
-    return Platform.isAndroid || Platform.isLinux;
+    return Platform.isAndroid || Platform.isLinux || Platform.isWindows;
   }
 
   /// Поддерживается ли раздельное туннелирование на текущей платформе.

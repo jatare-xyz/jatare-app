@@ -1,8 +1,8 @@
 # Jatare — мобильное приложение
 
 VPN-клиент сервиса [jatare.xyz](https://jatare.xyz) на протоколе
-**AmneziaWG 3.1**. Работает на Android и Linux (десктоп); остальные платформы —
-позже.
+**AmneziaWG 3.1**. Работает на Android, Linux (десктоп) и Windows; остальные
+платформы — позже.
 
 Приложение повторяет фирменный стиль сайта: чернильный `#17171C`, коралловый
 акцент `#FF5A36`, тёплая бумага `#F7F5F2`, шрифты Inter и Inter Display,
@@ -16,22 +16,24 @@ VPN-клиент сервиса [jatare.xyz](https://jatare.xyz) на прото
   сервер первым.
 - **Подключение.** Нативное ядро `amneziawg-go`: на Android — через
   `VpnService`, на Linux — через постоянный привилегированный helper-демон
-  (systemd-сервис). Статистика трафика и рукопожатия.
-- **Трей (Linux).** Значок в трее показывает состояние и меняется на лету;
-  меню — «Показать окно», «Подключить»/«Отключить», «Выход». Закрытие окна
-  сворачивает приложение в трей, а туннель продолжает работать (его держит
-  демон).
+  (systemd-сервис), на Windows — через службу `jatare-helper` (Wintun).
+  Статистика трафика и рукопожатия.
+- **Трей (Linux/Windows).** Значок в трее показывает состояние и меняется на
+  лету; меню — «Показать окно», «Подключить»/«Отключить», «Выход». Закрытие
+  окна сворачивает приложение в трей, а туннель продолжает работать (его держит
+  служба/демон).
 - **Аккаунт.** Профиль, состояние подписки, тарифы, выход.
 - **ОС устройства.** Приложение сообщает свою операционную систему (`android`,
-  `linux`) при входе и отдельным запросом — за клиентом хранится список всех ОС,
-  с которых он заходил (видно в админке и в `GET /api/v1/me` → `devices`).
+  `linux`, `windows`) при входе и отдельным запросом — за клиентом хранится
+  список всех ОС, с которых он заходил (видно в админке и в `GET /api/v1/me`
+  → `devices`).
 
 ## Архитектура
 
 ```
 Flutter (UI, состояние)              lib/
   │ MethodChannel / EventChannel (Android)
-  │ Unix-сокет JSON (Linux)             lib/tunnel/
+  │ Unix-сокет JSON (Linux, Windows)   lib/tunnel/
   ▼
 Нативный слой
   Android (Kotlin)                     android/app/src/main/kotlin/xyz/jatare/app/
@@ -41,15 +43,19 @@ Flutter (UI, состояние)              lib/
   Linux (Go, демон)                    native/helper-linux/
     systemd-сервис jatare-helper       TUN + маршруты + DNS под root
     сокет /run/jatare/tunnel.sock      доступ по SO_PEERCRED
+  Windows (Go, служба)                 native/helper-windows/
+    служба jatare-helper (Wintun)      адрес/маршруты/DNS под LocalSystem
+    сокет %ProgramData%\Jatare\tunnel.sock
   │ JNI (Android)
   ▼
-Ядро AmneziaWG (Go, c-shared)          native/libwg-go/
+Ядро AmneziaWG (Go)                    native/libwg-go/  (Android)
   libwg-go.so в jniLibs/<abi>/         собирается tools/build-native.sh
 ```
 
 Стек Flutter: Riverpod (состояние), go_router (навигация),
 flutter_secure_storage (токен), http (API), tray_manager + window_manager
-(трей и сворачивание окна на Linux), dbus (проверка хоста трея).
+(трей и сворачивание окна на Linux/Windows), dbus (проверка хоста трея на
+Linux).
 
 Сервер: Django REST Framework, `/api/v1/` в репозитории `jatare`.
 Документация API — <https://jatare.xyz/api/docs/>.
@@ -66,6 +72,9 @@ flutter_secure_storage (токен), http (API), tray_manager + window_manager
   таймеры туннеля переживали сон устройства, как в официальном клиенте AmneziaWG
 - Для Linux: GTK 3, CMake, Ninja, `clang`, `pkg-config`, `libsecret`
   (Secret Service) и `pkexec` (polkit) — см. «Linux» ниже.
+- Для Windows: **Visual Studio** с «Desktop development with C++» (для
+  `flutter build windows`) и **Go 1.26+** (для сборки helper-службы). Сборка
+  идёт только на Windows — см. «Windows» ниже.
 
 ### Нативная библиотека (Android)
 
@@ -86,11 +95,16 @@ flutter build apk --release --target-platform android-arm64,android-x64
 
 # Linux
 flutter build linux --release
+
+# Windows (только на Windows)
+flutter build windows --release
 ```
 
 APK — в `build/app/outputs/flutter-apk/`, десктопная сборка — в
-`build/linux/x64/release/bundle/`. Для сборки без Go-тулчейна готовые
-`libwg-go.so` (Android) и `jatare-helper` (Linux) уже закоммичены.
+`build/linux/x64/release/bundle/` (Linux) и
+`build/windows/x64/runner/Release/` (Windows). Для сборки без Go-тулчейна
+готовые `libwg-go.so` (Android) и `jatare-helper`/`jatare-helper.exe`
+(Linux/Windows) уже закоммичены.
 
 ### Пакеты для Linux (одной командой)
 
@@ -108,13 +122,14 @@ tools/build-linux.sh --version 0.2.0 --native   # без docker
 
 ### Все платформы одной командой
 
-Собрать Linux-пакеты и Android-APK в один каталог `dist/<версия>/` с общей
-версией:
+Собрать Linux-пакеты, Android-APK и Windows-архив в один каталог
+`dist/<версия>/` с общей версией:
 
 ```bash
 tools/build-all.sh --version 0.2.0                 # Linux-пакеты + APK
 tools/build-all.sh --version 0.2.0 --build 5       # + build-number
 tools/build-all.sh --version 0.2.0 --platforms android
+tools/build-all.sh --version 0.2.0 --platforms windows
 tools/build-all.sh --version 0.2.0 --linux-native  # Linux без docker
 tools/build-all.sh --version 0.2.0 --check         # перед сборкой analyze+test
 ```
@@ -129,11 +144,11 @@ git tag v0.4.0
 git push origin v0.4.0
 ```
 
-Workflow прогонит `flutter analyze`/`flutter test`, соберёт APK (Android) и
-Linux-пакеты (`.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`) и приложит их вместе
-с контрольными суммами `.sha256` к **GitHub Release** с тем же тегом. Версия
-берётся из имени тега (`v0.4.0` → `0.4.0`), build-number — из номера прогона
-Actions.
+Workflow прогонит `flutter analyze`/`flutter test`, соберёт APK (Android),
+Linux-пакеты (`.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`) и Windows-архив
+(`.zip`) и приложит их вместе с контрольными суммами `.sha256` к **GitHub
+Release** с тем же тегом. Версия берётся из имени тега (`v0.4.0` → `0.4.0`),
+build-number — из номера прогона Actions.
 
 Ручной прогон без релиза — вкладка **Actions** → workflow `build` →
 **Run workflow** (указать версию). Артефакты будут доступны в самом прогоне,
@@ -173,6 +188,37 @@ sudo tools/install-linux.sh          # системная установка (с
 StatusNotifierItem по D-Bus; если хоста нет (GNOME без расширения AppIndicator),
 приложение работает без трея, а закрытие окна завершает процесс.
 
+### Windows
+
+На Windows TUN-устройство (Wintun) и настройка маршрутов/DNS требуют прав
+администратора, поэтому туннель вынесен в отдельный привилегированный helper
+(`native/helper-windows`). Основной режим — **служба Windows** `jatare-helper`
+(LocalSystem, автозапуск), которая живёт постоянно и слушает Unix-сокет
+`%ProgramData%\Jatare\tunnel.sock`. Приложение (GUI) подключается к сокету от
+имени обычного пользователя — **пароль не спрашивается**.
+
+Служба устанавливается один раз: при первом подключении, если сокета нет,
+приложение повышает права через UAC (`Start-Process -Verb RunAs`) и запускает
+`jatare-helper install-service`. Helper и `wintun.dll` копируются в
+`%ProgramFiles%\Jatare\`. Так закрытие окна **не** роняет туннель — служба
+продолжает его держать, а приложение сворачивается в трей. «Выход» в трее
+опускает туннель и завершает GUI.
+
+Ядро — то же `amneziawg-go`, что на Android и Linux, поэтому все параметры
+обфускации AmneziaWG 3.1 работают как есть. Петля трафика к серверу исключается
+привязкой UDP-сокетов ядра к физическому интерфейсу (`BindSocketToInterface`) —
+аналог `fwmark` на Linux.
+
+```bash
+tools/build-helper-windows.sh        # собрать helper (нужен Go 1.26+)
+flutter build windows --release      # собрать приложение
+# служба ставится автоматически при первом подключении (через UAC)
+```
+
+Требуется Windows 10 (сборка 17063+, для AF_UNIX-сокетов) и установленный
+драйвер Wintun (кладётся в бандл и ставится вместе со службой). Трей —
+системный (`Shell_NotifyIcon`).
+
 ### Иконки и сплэш
 
 Иконка приложения и знак для сплэша генерируются из фирменных SVG:
@@ -203,12 +249,16 @@ assets/
   fonts/       шрифты Inter и Inter Display
 android/       нативный слой Android (Kotlin) и Gradle-проект
 linux/         обвязка Flutter для Linux (GTK, CMake)
+windows/       обвязка Flutter для Windows (Win32, CMake)
+  third_party/wintun/  драйвер TUN (wintun.dll) для Windows
 native/
-  libwg-go/      ядро amneziawg-go (Go) и JNI-прослойка (Android)
-  helper-linux/  привилегированный helper/демон туннеля (Go, Linux)
+  libwg-go/        ядро amneziawg-go (Go) и JNI-прослойка (Android)
+  helper-linux/    привилегированный helper/демон туннеля (Go, Linux)
+  helper-windows/  привилегированная служба туннеля (Go, Windows)
 tools/         сборка нативных компонентов и иконок
   build-linux.sh   упаковка Linux в .deb/.rpm/pacman/AppImage
-  build-all.sh     сборка всех платформ (Linux + Android) в dist/
+  build-windows.sh сборка Windows-бандла в .zip
+  build-all.sh     сборка всех платформ (Linux + Android + Windows) в dist/
   packaging/       скрипты и шаблоны упаковки
 ```
 
@@ -217,4 +267,8 @@ tools/         сборка нативных компонентов и икон�
 - `amneziawg-go` — MIT (`amnezia-vpn/amneziawg-go`).
 - Обвязка туннеля написана по образцу `amnezia-vpn/amneziawg-android`
   (Apache-2.0); файлы `native/libwg-go/*` сохраняют заголовки лицензии.
+- `wireguard-windows` (`tunnel/winipcfg`, MIT) — утилиты настройки сетевого
+  интерфейса Windows; `wintun.dll` — проприетарная, но свободно
+  распространяемая (Wintun Prebuilt Binaries License, см.
+  `windows/third_party/wintun/LICENSE.txt`).
 - Шрифты Inter — SIL Open Font License (`assets/fonts/LICENSE.txt`).

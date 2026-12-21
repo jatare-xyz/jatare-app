@@ -5,7 +5,8 @@
 # Платформы:
 #   linux   — пакеты .deb/.rpm/pacman (.pkg.tar.zst)/.AppImage
 #             (делегируется в tools/build-linux.sh, по умолчанию в контейнере);
-#   android — APK (flutter build apk --release).
+#   android — APK (flutter build apk --release);
+#   windows — .zip с бандлом (flutter build windows --release; только на Windows).
 #
 # Всё складывается в общий каталог dist/<версия>/ вместе с контрольными суммами
 # (.sha256). Версия и build-number задаются один раз и используются всеми
@@ -16,6 +17,7 @@
 #   tools/build-all.sh --version 0.2.0 --build 5
 #   tools/build-all.sh --version 0.2.0 --platforms android
 #   tools/build-all.sh --version 0.2.0 --platforms linux --formats deb,rpm
+#   tools/build-all.sh --version 0.2.0 --platforms windows
 #   tools/build-all.sh --version 0.2.0 --linux-native     # Linux без docker
 #   tools/build-all.sh --version 0.2.0 --check            # перед сборкой analyze+test
 #
@@ -45,7 +47,7 @@ ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-/mnt/Storage/Android/Sdk}"
 GRADLE_USER_HOME="${GRADLE_USER_HOME:-/mnt/Storage/toolchain/gradle}"
 JAVA_HOME="${JAVA_HOME:-/mnt/Storage/toolchain/jdk/jdk-21.0.13.1+2}"
 
-usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -90,8 +92,8 @@ BUILD="${BUILD:-1}"
 # Проверяем список платформ заранее, чтобы не собирать половину впустую.
 for p in ${PLATFORMS//,/ }; do
   case "$p" in
-    linux|android) ;;
-    *) die "неизвестная платформа: $p (доступны: linux, android)" ;;
+    linux|android|windows) ;;
+    *) die "неизвестная платформа: $p (доступны: linux, android, windows)" ;;
   esac
 done
 
@@ -151,11 +153,32 @@ build_android() {
   log "$(basename "$out")"
 }
 
+# --- Windows ----------------------------------------------------------------
+
+build_windows() {
+  echo "== Windows: flutter build windows --release =="
+  # Сборка под Windows возможна только на Windows (нужен Visual Studio).
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) ;;
+    *) die "сборка Windows возможна только на Windows (нужен Visual Studio)" ;;
+  esac
+
+  local args=(--version "$VERSION" --build "$BUILD")
+  export FLUTTER_DIR
+
+  bash "$HERE/build-windows.sh" "${args[@]}"
+
+  local out="$DIST/jatare-${VERSION}-${BUILD}-windows-x64.zip"
+  [ -f "$out" ] || die "архив Windows не найден: $out"
+  log "$(basename "$out")"
+}
+
 # --- Сборка -----------------------------------------------------------------
 
 [ "$DO_CHECK" = 1 ] && run_check
 want linux   && build_linux
 want android && build_android
+want windows && build_windows
 
 echo
 echo "== готово: $DIST =="
