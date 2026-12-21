@@ -1,18 +1,26 @@
 # Сборка всех платформ Jatare в GitHub Actions.
 #
 # Триггеры:
+#   * push в develop — проверка и сборка всех платформ; артефакты складываются
+#     в Actions, Release не создаётся. Версия берётся из pubspec.yaml,
+#     build-number — github.run_number;
 #   * push тега вида v0.4.0 — релизная сборка (артефакты + GitHub Release);
-#   * workflow_dispatch — ручной прогон сборки (нужно указать версию),
-#     артефакты складываются в Actions, Release не создаётся.
+#   * workflow_dispatch — ручной прогон сборки (версию можно указать, иначе
+#     берётся из pubspec.yaml), Release не создаётся.
 #
 # Job-ы:
-#   meta    — вычисляет версию (из тега) и build-number (github.run_number);
-#   check   — flutter analyze + flutter test;
+#   meta    — вычисляет версию (из тега / pubspec.yaml / ввода) и build-number
+#             (github.run_number);
+#   check   — flutter analyze + flutter test (гейт: сборки ждут его успеха);
 #   android — APK (arm64-v8a + x86_64);
 #   linux   — .deb/.rpm/pacman/.AppImage на ubuntu-22.04 (glibc 2.35);
 #   windows — установщик MSI (flutter build windows --release + WiX Toolset v3)
 #             на windows-раннере;
 #   release — складывает артефакты в GitHub Release по тегу.
+#
+# Критерий успеха прогона на develop: зелёные тесты (check) и собранные
+# артефакты всех платформ. Сборки зависят от check, поэтому при падении тестов
+# они не запускаются и весь прогон красный.
 #
 # Нативные бинарники (libwg-go.so, jatare-helper) закоммичены, поэтому Go для
 # сборки не нужен. Android NDK требуется только плагину jni (path_provider),
@@ -24,13 +32,15 @@ name: build
 
 on:
   push:
+    branches:
+      - develop
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Версия без префикса v (например, 0.4.0)'
-        required: true
+        description: 'Версия без префикса v (пусто → из pubspec.yaml)'
+        required: false
         type: string
 
 permissions:
@@ -51,16 +61,21 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       build: ${{ steps.v.outputs.build }}
     steps:
+      - uses: actions/checkout@v5
       - name: Определить версию и build-number
         id: v
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            VERSION="$INPUT_VERSION"
-          else
-            VERSION="${GITHUB_REF_NAME}"
+          VERSION=""
+          case "${GITHUB_EVENT_NAME}:${GITHUB_REF}" in
+            push:refs/tags/*) VERSION="${GITHUB_REF_NAME}" ;;   # v0.4.0
+            workflow_dispatch:*) VERSION="$INPUT_VERSION" ;;    # может быть пусто
+          esac
+          if [ -z "$VERSION" ]; then
+            # Пуш в develop или ручной запуск без версии — берём из pubspec.yaml.
+            VERSION="$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml | head -1)"
           fi
           VERSION="${VERSION#v}"        # v0.4.0 → 0.4.0
           case "$VERSION" in
@@ -97,7 +112,7 @@ jobs:
 
   # APK для Android.
   android:
-    needs: meta
+    needs: [meta, check]
     runs-on: ubuntu-latest
     env:
       GRADLE_USER_HOME: ${{ github.workspace }}/.gradle
@@ -142,7 +157,7 @@ jobs:
   # Linux-пакеты: .deb/.rpm/.pkg.tar.zst/.AppImage.
   # ubuntu-22.04 → glibc 2.35, артефакты переносимы (Debian 12+/Ubuntu 22.04+).
   linux:
-    needs: meta
+    needs: [meta, check]
     runs-on: ubuntu-22.04
     env:
       APPIMAGE_EXTRACT_AND_RUN: '1'   # appimagetool без FUSE (страховка)
@@ -189,7 +204,7 @@ jobs:
   # development with C++) — он предустановлен на windows-latest, — а также
   # WiX Toolset v3 (тоже предустановлен, каталог bin в PATH).
   windows:
-    needs: meta
+    needs: [meta, check]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
