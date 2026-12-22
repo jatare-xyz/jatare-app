@@ -43,6 +43,22 @@ void main() {
       final servers = [_server(1, name: 'DE1'), _server(3, name: 'NL1')];
       expect(resolveSelectedServer(servers, 2)?.id, 1);
     });
+
+    test('сохранённый занятый сервер пропускаем — берём первый выбираемый', () {
+      final servers = [
+        _server(1, name: 'DE1'),
+        const VpnServer(id: 2, name: 'FULL', isFull: true),
+      ];
+      expect(resolveSelectedServer(servers, 2)?.id, 1);
+    });
+
+    test('без сохранённого выбора занятый первым пропускаем', () {
+      final servers = [
+        const VpnServer(id: 1, name: 'FULL', isFull: true),
+        _server(2, name: 'DE1'),
+      ];
+      expect(resolveSelectedServer(servers, null)?.id, 2);
+    });
   });
 
   group('SelectedServerIdController', () {

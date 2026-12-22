@@ -33,6 +33,7 @@ void main() {
 
       expect(config.id, 7);
       expect(config.server.displayName, 'Jatare DE1');
+      expect(config.server.displayFullTitle, '🇩🇪 Германия');
       expect(config.dns, ['1.1.1.1', '1.0.0.1']);
       expect(config.allowedIps.length, 2);
       expect(config.awg['Jc'], '4');
@@ -209,6 +210,8 @@ void main() {
         'id': 2,
         'name': 'RU2',
         'label': 'Россия',
+        'title': 'Россия (RU2)',
+        'full_title': '🇷🇺 Россия (RU2)',
         'flag': '🇷🇺',
         'is_cascade': true,
         'is_online': true,
@@ -217,6 +220,8 @@ void main() {
       expect(server.flag, '🇷🇺');
       expect(server.isCascade, isTrue);
       expect(server.isAvailable, isTrue);
+      expect(server.displayTitle, 'Россия (RU2)');
+      expect(server.displayFullTitle, '🇷🇺 Россия (RU2)');
     });
   });
 

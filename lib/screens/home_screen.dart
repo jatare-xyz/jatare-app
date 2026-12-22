@@ -440,77 +440,81 @@ class ServerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = JatarePalette.of(context);
-    return JatareCard(
-      onTap: onTap,
-      highlighted: selected,
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: p.soft,
-              borderRadius: BorderRadius.circular(12),
+    // Занятые серверы выбрать нельзя: гасим карточку и не даём нажать.
+    final enabled = server.canSelect;
+    final dotColor = server.isFull
+        ? JatareColors.busy
+        : (server.isOnline ? JatareColors.online : JatareColors.offline);
+    final dim = enabled ? 1.0 : 0.45;
+
+    return Opacity(
+      opacity: dim,
+      child: JatareCard(
+        onTap: enabled ? onTap : null,
+        highlighted: selected,
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.soft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                server.flag.isNotEmpty ? server.flag : '🌐',
+                style: const TextStyle(fontSize: 22),
+              ),
             ),
-            child: Text(
-              server.flag.isNotEmpty ? server.flag : '🌐',
-              style: const TextStyle(fontSize: 22),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  server.title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15.5,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    server.displayTitle,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15.5,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    StatusDot(
-                      color: server.isAvailable
-                          ? JatareColors.online
-                          : JatareColors.busy,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        server.statusLabel.isNotEmpty
-                            ? server.statusLabel
-                            : (server.isAvailable ? 'Доступен' : 'Заполнен'),
-                        style: TextStyle(color: p.muted, fontSize: 13),
-                        overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      StatusDot(color: dotColor),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          server.statusText,
+                          style: TextStyle(color: p.muted, fontSize: 13),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (server.isCascade || server.isDefault) ...[
-            const SizedBox(width: 10),
-            // Бейджи столбиком по правому краю, чтобы не занимать всю строку.
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (server.isDefault)
-                  const JatareTag(label: 'Рекомендуем'),
-                if (server.isDefault && server.isCascade)
-                  const SizedBox(height: 6),
-                if (server.isCascade)
-                  const JatareTag(label: 'Каскад', accent: true),
-              ],
-            ),
+            if (server.isCascade || server.isDefault) ...[
+              const SizedBox(width: 10),
+              // Бейджи столбиком по правому краю, чтобы не занимать всю строку.
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (server.isDefault)
+                    const JatareTag(label: 'Рекомендуем'),
+                  if (server.isDefault && server.isCascade)
+                    const SizedBox(height: 6),
+                  if (server.isCascade)
+                    const JatareTag(label: 'Каскад', accent: true),
+                ],
+              ),
+            ],
+            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           ],
-          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-        ],
+        ),
       ),
     );
   }
