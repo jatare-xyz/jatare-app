@@ -76,12 +76,18 @@ final selectedServerProvider = Provider<VpnServer?>((ref) {
 
 /// Выбирает сервер из списка: сохранённый по идентификатору, иначе рекомендуемый
 /// (первый). Чистая функция — чтобы покрыть выбор тестами.
+///
+/// Занятые серверы выбрать нельзя, поэтому сохранённый, но ставший занятым
+/// сервер пропускаем и падаем на первый доступный для выбора.
 VpnServer? resolveSelectedServer(List<VpnServer> servers, int? savedId) {
   if (servers.isEmpty) return null;
   if (savedId != null) {
     for (final server in servers) {
-      if (server.id == savedId) return server;
+      if (server.id == savedId && server.canSelect) return server;
     }
+  }
+  for (final server in servers) {
+    if (server.canSelect) return server;
   }
   return servers.first;
 }

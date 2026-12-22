@@ -278,6 +278,18 @@ class VpnServer {
   }
 
   bool get isAvailable => isOnline && !isFull;
+
+  /// Можно ли выбрать сервер для подключения. Занятые выбрать нельзя;
+  /// оффлайн — можно (приложение попробует подключиться).
+  bool get canSelect => !isFull;
+
+  /// Подпись состояния: «Занят», иначе текст от бэкенда, иначе «Онлайн»/
+  /// «Оффлайн».
+  String get statusText {
+    if (isFull) return 'Занят';
+    if (statusLabel.trim().isNotEmpty) return statusLabel.trim();
+    return isOnline ? 'Онлайн' : 'Оффлайн';
+  }
 }
 
 /// Ключ клиента (`GET /configs`).

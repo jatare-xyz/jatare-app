@@ -112,6 +112,23 @@ void main() {
       expect(const VpnServer(id: 1, isFull: true).isAvailable, isFalse);
       expect(const VpnServer(id: 1, isOnline: false).isAvailable, isFalse);
     });
+
+    test('занятый выбрать нельзя, оффлайн — можно', () {
+      expect(const VpnServer(id: 1, isFull: true).canSelect, isFalse);
+      expect(const VpnServer(id: 1, isOnline: false).canSelect, isTrue);
+      expect(const VpnServer(id: 1).canSelect, isTrue);
+    });
+
+    test('подпись состояния: занят / оффлайн / онлайн', () {
+      expect(const VpnServer(id: 1, isFull: true).statusText, 'Занят');
+      expect(const VpnServer(id: 1, isOnline: false).statusText, 'Оффлайн');
+      expect(const VpnServer(id: 1).statusText, 'Онлайн');
+      expect(
+        const VpnServer(id: 1, isOnline: false, statusLabel: 'Нет связи')
+            .statusText,
+        'Нет связи',
+      );
+    });
   });
 
   group('VpnConfig', () {

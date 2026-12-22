@@ -53,8 +53,8 @@ class ServersScreen extends ConsumerWidget {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
-                      'Доступно серверов: ${list.length}. Рекомендуемый — '
-                      'первым в списке.',
+                      'Серверов: ${list.length}. Сначала онлайн, затем оффлайн, '
+                      'затем занятые. Рекомендуемый — первым.',
                       style: TextStyle(color: p.muted, fontSize: 13.5),
                     ),
                   );
@@ -64,14 +64,16 @@ class ServersScreen extends ConsumerWidget {
                 return ServerTile(
                   server: server,
                   selected: isSelected,
-                  onTap: () {
-                    unawaited(
-                      ref.read(selectedServerIdProvider.notifier).select(
-                            server.id,
-                          ),
-                    );
-                    context.pop();
-                  },
+                  onTap: server.canSelect
+                      ? () {
+                          unawaited(
+                            ref.read(selectedServerIdProvider.notifier).select(
+                                  server.id,
+                                ),
+                          );
+                          context.pop();
+                        }
+                      : null,
                   trailing: isSelected
                       ? const Icon(
                           Icons.check_circle_rounded,
