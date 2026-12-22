@@ -26,15 +26,23 @@ class _FakeInstaller implements UpdateInstaller {
   final List<String> installed = [];
   String? downloadPath = '/tmp/jatare-update.apk';
 
+  /// Если задано — `download`/`install` бросают это исключение.
+  Object? downloadError;
+  Object? installError;
+
   @override
   Future<String?> download(String url, {void Function(double?)? onProgress}) async {
+    if (downloadError != null) throw downloadError!;
     onProgress?.call(0.5);
     onProgress?.call(1.0);
     return downloadPath;
   }
 
   @override
-  Future<void> install(String path) async => installed.add(path);
+  Future<void> install(String path) async {
+    if (installError != null) throw installError!;
+    installed.add(path);
+  }
 
   @override
   Future<void> openUrl(String url) async => opened.add(url);
@@ -172,5 +180,48 @@ void main() {
 
       expect(container.read(updateProvider).visible, isFalse);
     });
+
+    test('сбой скачивания — понятный текст про связь', () async {
+      final installer = _FakeInstaller()
+        ..downloadError = Exception('SocketException: failed host lookup');
+      final container = _container(_newerRelease, installer);
+      container.read(updateProvider);
+      await settle(container);
+
+      await container.read(updateProvider.notifier).download();
+
+      expect(container.read(updateProvider).error,
+          'Нет связи. Проверьте интернет и попробуйте снова.');
+    });
+
+    test('нет разрешения на установку — подсказка, а не «скачать»', () async {
+      // Нативный плагин вернул PlatformException(code: 'no_permission').
+      final installer = _FakeInstaller()
+        ..installError = _platformException('no_permission');
+      final container = _container(_newerRelease, installer);
+      container.read(updateProvider);
+      await settle(container);
+
+      await container.read(updateProvider.notifier).download();
+
+      expect(container.read(updateProvider).error,
+          'Разрешите установку из этого источника и нажмите снова.');
+    });
+
+    test('файл установки пропал — просим скачать заново', () async {
+      final installer = _FakeInstaller()
+        ..installError = _platformException('missing_file');
+      final container = _container(_newerRelease, installer);
+      container.read(updateProvider);
+      await settle(container);
+
+      await container.read(updateProvider.notifier).download();
+
+      expect(container.read(updateProvider).error,
+          'Файл обновления не найден. Скачайте заново.');
+    });
   });
 }
+
+/// Исключение, похожее на нативный `PlatformException` с заданным кодом.
+Object _platformException(String code) => Exception('PlatformException($code, ...)');

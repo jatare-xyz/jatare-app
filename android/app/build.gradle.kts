@@ -1,7 +1,26 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Подпись релиза. Файл `android/key.properties` (в .gitignore) задаёт keystore:
+//
+//   storeFile=jatare-release.jks      # путь относительно android/ или абсолютный
+//   storePassword=...
+//   keyAlias=jatare
+//   keyPassword=...
+//
+// Без него release подписывается debug-ключом (чтобы `flutter run --release`
+// работал локально), но такой APK нельзя обновить поверх релизного: Android
+// требует совпадения подписи. В CI файл создаётся из GitHub-секретов.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
@@ -29,11 +48,30 @@ android {
         }
     }
 
+    signingConfigs {
+        // Настоящая релизная подпись — только если есть key.properties.
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                // Путь в key.properties — относительно каталога android/
+                // (rootProject), где лежит сам key.properties.
+                storeFile = rootProject.file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Подпись релиза задаётся в key.properties (см. README), иначе —
-            // debug-ключом, чтобы `flutter run --release` работал локально.
-            signingConfig = signingConfigs.getByName("debug")
+            // Подпись релиза задаётся в key.properties (см. README). Без файла
+            // подписываем debug-ключом, чтобы `flutter run --release` работал
+            // локально; такой APK не обновит релизную сборку.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

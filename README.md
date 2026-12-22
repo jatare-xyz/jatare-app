@@ -160,6 +160,53 @@ Release при этом не создаётся.
 Локальный `tools/build-all.sh` остаётся для быстрых итераций и отладки
 (см. ниже).
 
+### Подпись релизного APK
+
+Android устанавливает обновление поверх приложения только если подписи
+совпадают. Поэтому **все релизы должны подписываться одним и тем же ключом**:
+если каждый прогон CI подписывает APK свежесгенерированным debug-ключом,
+самообновление из приложения не сработает — система ответит «Приложение не
+установлено» (несовпадение подписи).
+
+Ключ хранится вне репозитория (в `.gitignore`): `android/jatare-release.jks` +
+`android/key.properties` (пути — относительно `android/`):
+
+```properties
+storeFile=jatare-release.jks
+storePassword=…
+keyAlias=jatare
+keyPassword=…
+```
+
+**CI** собирает `key.properties` и keystore из GitHub-секретов репозитория
+(`Settings` → `Secrets and variables` → `Actions`):
+
+| Секрет | Что содержит |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 android/jatare-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | пароль хранилища (`storePassword`) |
+| `ANDROID_KEY_ALIAS` | `jatare` |
+| `ANDROID_KEY_PASSWORD` | пароль ключа (`keyPassword`) |
+
+Если `ANDROID_KEYSTORE_BASE64` не задан (форк, ручной прогон без секретов),
+шаг подписи пропускается, и APK подписывается debug-ключом — собрать и
+проверить можно, но обновить релизную сборку таким APK нельзя.
+
+Новый ключ создаётся один раз (и **навсегда сохраняется** — потеря ключа
+означает, что обновления перестанут устанавливаться, потребуется переустановка):
+
+```bash
+keytool -genkeypair -v \
+  -keystore android/jatare-release.jks \
+  -alias jatare -keyalg RSA -keysize 4096 -validity 10950 \
+  -dname "CN=Jatare, O=Jatare, C=RU"
+base64 -w0 android/jatare-release.jks   # → секрет ANDROID_KEYSTORE_BASE64
+```
+
+Локальная сборка с этим ключом (положив `key.properties` рядом с keystore)
+подпишется им же; без `key.properties` — debug-ключом.
+
+
 ### Linux
 
 На десктопе TUN-устройство и настройка маршрутов требуют прав root, поэтому
