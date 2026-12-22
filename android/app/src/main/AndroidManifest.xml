@@ -6,6 +6,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Установка скачанного обновления (APK). На Android 8+ без этой
+         декларации `canRequestPackageInstalls()` всегда возвращает false, и
+         установщик не запускается: система считает, что приложение вообще не
+         вправе запрашивать установку пакетов. Разрешение чувствительное, но
+         оно лишь даёт возможность показать системный диалог установки —
+         пользователь всё равно подтверждает установку вручную. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
     <application
         android:label="Jatare"

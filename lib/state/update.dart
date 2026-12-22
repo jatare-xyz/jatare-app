@@ -177,6 +177,18 @@ class UpdateController extends Notifier<UpdateState> {
     if (text.contains('SocketException') || text.contains('ClientException')) {
       return 'Нет связи. Проверьте интернет и попробуйте снова.';
     }
+    // Ошибки нативного установщика (Android) — это не сбой скачивания: файл
+    // уже загружен, не хватило разрешения или система не нашла его. Раньше все
+    // такие случаи сваливались в «не удалось скачать», что путало пользователя.
+    if (text.contains('no_permission')) {
+      return 'Разрешите установку из этого источника и нажмите снова.';
+    }
+    if (text.contains('missing_file')) {
+      return 'Файл обновления не найден. Скачайте заново.';
+    }
+    if (text.contains('install_failed')) {
+      return 'Не удалось запустить установку. Попробуйте позже.';
+    }
     return 'Не удалось скачать обновление. Попробуйте позже.';
   }
 }
