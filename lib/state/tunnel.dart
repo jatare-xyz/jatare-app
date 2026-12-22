@@ -47,7 +47,8 @@ class TunnelStatus {
       state == TunnelState.connecting || state == TunnelState.disconnecting;
 
   /// Подпись сервера под кнопкой: полный конфиг, иначе имя сессии.
-  String? get serverLabel => activeConfig?.server.displayName ?? sessionName;
+  String? get serverLabel =>
+      activeConfig?.server.displayFullTitle ?? sessionName;
 
   /// IP-адрес интерфейса туннеля: из полного конфига, иначе — сохранённый
   /// нативным слоем. `null`, если неизвестен или туннель опущен.
@@ -178,11 +179,11 @@ class TunnelController extends Notifier<TunnelStatus> {
         return;
       }
 
-      await tunnel.connect(config, sessionName: config.server.displayName);
+      await tunnel.connect(config, sessionName: config.server.displayFullTitle);
       state = state.copyWith(
         state: TunnelState.up,
         activeConfig: config,
-        sessionName: config.server.displayName,
+        sessionName: config.server.displayFullTitle,
         tunnelAddress: config.address,
       );
       _startStats();

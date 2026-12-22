@@ -102,9 +102,33 @@ void main() {
   });
 
   group('VpnServer', () {
-    test('собирает заголовок из страны и города, если нет метки', () {
+    test('displayTitle берёт читаемое название с бэкенда', () {
+      const server = VpnServer(id: 1, title: 'Финляндия (FI1)');
+      expect(server.displayTitle, 'Финляндия (FI1)');
+    });
+
+    test('displayTitle падает на метку, если названия нет', () {
+      const server = VpnServer(id: 1, label: 'DE1 🇩🇪');
+      expect(server.displayTitle, 'DE1 🇩🇪');
+    });
+
+    test('displayTitle собирает заголовок из страны и города в крайнем случае', () {
       const server = VpnServer(id: 1, country: 'Германия', city: 'Франкфурт');
-      expect(server.title, 'Германия, Франкфурт');
+      expect(server.displayTitle, 'Германия, Франкфурт');
+    });
+
+    test('displayFullTitle добавляет флаг к названию', () {
+      const server = VpnServer(
+        id: 1,
+        title: 'Финляндия (FI1)',
+        fullTitle: '🇫🇮 Финляндия (FI1)',
+      );
+      expect(server.displayFullTitle, '🇫🇮 Финляндия (FI1)');
+    });
+
+    test('displayFullTitle собирает из флага и названия, если нет готового', () {
+      const server = VpnServer(id: 1, title: 'Финляндия (FI1)', flag: '🇫🇮');
+      expect(server.displayFullTitle, '🇫🇮 Финляндия (FI1)');
     });
 
     test('доступен, только если онлайн и не заполнен', () {

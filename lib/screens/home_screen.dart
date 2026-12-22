@@ -473,7 +473,7 @@ class ServerTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    server.title,
+                    server.displayTitle,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 15.5,

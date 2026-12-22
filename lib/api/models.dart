@@ -216,6 +216,8 @@ class VpnServer {
     this.acontrolId,
     this.name = '',
     this.label = '',
+    this.title = '',
+    this.fullTitle = '',
     this.flag = '',
     this.country = '',
     this.countryCode = '',
@@ -235,6 +237,15 @@ class VpnServer {
   final String? acontrolId;
   final String name;
   final String label;
+
+  /// Читаемое название для списка: «Финляндия (FI1)». Флаг в списке показываем
+  /// отдельной иконкой, поэтому здесь его нет.
+  final String title;
+
+  /// Название с флагом: «🇫🇮 Финляндия (FI1)». Для подписи активного
+  /// подключения, где отдельной иконки нет.
+  final String fullTitle;
+
   final String flag;
   final String country;
   final String countryCode;
@@ -254,6 +265,8 @@ class VpnServer {
         acontrolId: json['acontrol_id']?.toString(),
         name: json['name'] as String? ?? '',
         label: json['label'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        fullTitle: json['full_title'] as String? ?? '',
         flag: json['flag'] as String? ?? '',
         country: json['country'] as String? ?? '',
         countryCode: json['country_code'] as String? ?? '',
@@ -269,12 +282,20 @@ class VpnServer {
         isForRussia: json['is_for_russia'] as bool? ?? false,
       );
 
-  /// Короткая подпись сервера: имя или страна+город.
-  String get title {
+  /// Название для строки списка: читаемое с бэкенда, иначе — фолбэк.
+  String get displayTitle {
+    if (title.trim().isNotEmpty) return title.trim();
     if (label.trim().isNotEmpty) return label.trim();
     if (name.trim().isNotEmpty) return name.trim();
     final parts = [country, city].where((s) => s.trim().isNotEmpty).toList();
     return parts.isEmpty ? 'Сервер $id' : parts.join(', ');
+  }
+
+  /// Название с флагом: для подписи активного подключения.
+  String get displayFullTitle {
+    if (fullTitle.trim().isNotEmpty) return fullTitle.trim();
+    final base = displayTitle;
+    return flag.isEmpty ? base : '$flag $base';
   }
 
   bool get isAvailable => isOnline && !isFull;
@@ -400,6 +421,8 @@ class ConfigServer {
     required this.id,
     this.name = '',
     this.label = '',
+    this.title = '',
+    this.fullTitle = '',
     this.configName = '',
     this.country = '',
     this.countryCode = '',
@@ -412,6 +435,13 @@ class ConfigServer {
   final int id;
   final String name;
   final String label;
+
+  /// Читаемое название: «Финляндия (FI1)».
+  final String title;
+
+  /// Название с флагом: «🇫🇮 Финляндия (FI1)».
+  final String fullTitle;
+
   final String configName;
   final String country;
   final String countryCode;
@@ -424,6 +454,8 @@ class ConfigServer {
         id: (json['id'] as num?)?.toInt() ?? 0,
         name: json['name'] as String? ?? '',
         label: json['label'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        fullTitle: json['full_title'] as String? ?? '',
         configName: json['config_name'] as String? ?? '',
         country: json['country'] as String? ?? '',
         countryCode: json['country_code'] as String? ?? '',
@@ -432,6 +464,16 @@ class ConfigServer {
         isCascade: json['is_cascade'] as bool? ?? false,
         routeLabel: json['route_label'] as String? ?? '',
       );
+
+  /// Название с флагом для подписи активного подключения: «🇫🇮 Финляндия (FI1)».
+  /// Фолбэк — имя подключения (`config_name`), затем метка и код.
+  String get displayFullTitle {
+    if (fullTitle.trim().isNotEmpty) return fullTitle.trim();
+    final base = title.trim().isNotEmpty
+        ? title.trim()
+        : (label.trim().isNotEmpty ? label.trim() : name);
+    return flag.isEmpty ? base : '$flag $base';
+  }
 
   /// Имя подключения в системе — как `server.config_name` на сайте.
   String get displayName {
