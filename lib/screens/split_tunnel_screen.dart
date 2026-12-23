@@ -238,7 +238,7 @@ class _ModeSelector extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: p.soft,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: p.line),
       ),
       child: Column(
@@ -273,9 +273,9 @@ class _ModeOption extends StatelessWidget {
     final p = JatarePalette.of(context);
     return Material(
       color: selected ? JatareColors.coral : Colors.transparent,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
