@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../screens/account_screen.dart';
+import '../screens/consent_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/servers_screen.dart';
 import '../screens/sign_in_screen.dart';
 import '../screens/split_tunnel_screen.dart';
+import '../state/analytics.dart';
+import '../state/analytics_storage.dart';
 import '../state/session.dart';
 import '../theme/jatare_logo.dart';
 import '../theme/jatare_theme.dart';
@@ -22,6 +25,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
       if (session.isLoading) return null;
+
+      // Согласие на аналитику спрашиваем при первом запуске — до входа, чтобы
+      // под согласие попала и аналитика экрана входа.
+      final consent = ref.read(consentProvider);
+      if (consent == ConsentStatus.unknown) {
+        return state.matchedLocation == '/consent' ? null : '/consent';
+      }
+      if (state.matchedLocation == '/consent') {
+        // Ответ дан — уводим с экрана согласия (дальше решает сессия).
+        return ref.read(sessionProvider).value is SessionSignedIn ? '/' : '/sign-in';
+      }
+
       final signedIn = session.value is SessionSignedIn;
       final atSignIn = state.matchedLocation == '/sign-in';
 
@@ -31,6 +46,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
+      GoRoute(
+        path: '/consent',
+        builder: (context, state) => const ConsentScreen(),
+      ),
       GoRoute(
         path: '/sign-in',
         builder: (context, state) => const SignInScreen(),
@@ -51,17 +70,20 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Перестраивает роутер при изменении сессии.
+/// Перестраивает роутер при изменении сессии или согласия.
 class _AuthRefreshNotifier extends ChangeNotifier {
   _AuthRefreshNotifier(Ref ref) {
     _sub = ref.listen(sessionProvider, (_, __) => notifyListeners());
+    _consentSub = ref.listen(consentProvider, (_, __) => notifyListeners());
   }
 
   late final ProviderSubscription _sub;
+  late final ProviderSubscription _consentSub;
 
   @override
   void dispose() {
     _sub.close();
+    _consentSub.close();
     super.dispose();
   }
 }

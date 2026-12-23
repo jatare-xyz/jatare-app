@@ -169,7 +169,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
           final token = result.token;
           if (token == null || token.isEmpty) return;
           _poll?.cancel();
-          await ref.read(sessionProvider.notifier).signIn(token);
+          await ref.read(sessionProvider.notifier).signIn(
+                token,
+                method: _method == _Method.vk ? 'vk' : 'telegram',
+              );
         case AuthStatus.expired:
         case AuthStatus.unknown:
           _fail('Время ожидания истекло. Попробуйте снова.');

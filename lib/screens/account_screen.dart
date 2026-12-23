@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../api/models.dart';
 import '../app/app_version.dart';
 import '../bot_links.dart';
+import '../state/analytics.dart';
+import '../state/analytics_storage.dart';
 import '../state/servers.dart';
 import '../state/session.dart';
 import '../state/split_tunnel.dart';
@@ -132,6 +134,10 @@ class AccountScreen extends ConsumerWidget {
             const _SplitTunnelRow(),
             const SizedBox(height: 20),
           ],
+          Text('Приватность', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          const _AnalyticsConsentRow(),
+          const SizedBox(height: 20),
           Text('Тарифы', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),
           plans.when(
@@ -283,6 +289,62 @@ class AccountScreen extends ConsumerWidget {
     if (confirmed == true) {
       await ref.read(sessionProvider.notifier).signOut();
     }
+  }
+}
+
+/// Переключатель «Помогать улучшать приложение» — согласие на аналитику.
+///
+/// Показывает текущее состояние и позволяет включить/выключить отправку.
+/// Выключение останавливает Sentry и очищает очередь событий.
+class _AnalyticsConsentRow extends ConsumerWidget {
+  const _AnalyticsConsentRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = JatarePalette.of(context);
+    final consent = ref.watch(consentProvider);
+    final enabled = consent == ConsentStatus.granted;
+
+    return JatareCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.insights_rounded, color: p.text, size: 22),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Помогать улучшать приложение',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  enabled
+                      ? 'Отправляем обезличенную статистику и отчёты о сбоях. '
+                          'Без ключей, адресов и трафика.'
+                      : 'Статистика и отчёты о сбоях не отправляются.',
+                  style: TextStyle(color: p.muted, fontSize: 13, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch(
+            value: enabled,
+            onChanged: (value) {
+              final notifier = ref.read(consentProvider.notifier);
+              if (value) {
+                notifier.grant();
+              } else {
+                notifier.deny();
+              }
+            },
+          ),
+        ],
+      ),
+    );
   }
 }
 

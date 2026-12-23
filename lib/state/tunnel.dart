@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analytics/analytics.dart';
 import '../api/models.dart';
 import '../tunnel/jatare_tunnel.dart';
+import 'analytics.dart';
 import 'session.dart';
 import 'servers.dart';
 
@@ -155,12 +157,22 @@ class TunnelController extends Notifier<TunnelStatus> {
       return;
     }
 
+    final analytics = ref.read(analyticsProvider);
+    final server = ref.read(selectedServerProvider);
+    final startedAt = DateTime.now();
     state = state.copyWith(state: TunnelState.connecting, clearError: true);
 
     final tunnel = _tunnel;
     try {
       final granted = await tunnel.requestPermission();
       if (!granted) {
+        analytics.event(
+          AnalyticsEventName.connectFailed,
+          props: {
+            if (server != null) 'server_id': server.id,
+            'reason': 'permission_denied',
+          },
+        );
         state = state.copyWith(
           state: TunnelState.down,
           error: 'Разрешение на VPN не выдано',
@@ -168,10 +180,16 @@ class TunnelController extends Notifier<TunnelStatus> {
         return;
       }
 
-      final server = ref.read(selectedServerProvider);
       final config = await api.issueConfig(serverId: server?.id);
 
       if (!config.isComplete) {
+        analytics.event(
+          AnalyticsEventName.connectFailed,
+          props: {
+            if (server != null) 'server_id': server.id,
+            'reason': 'no_conf',
+          },
+        );
         state = state.copyWith(
           state: TunnelState.down,
           error: 'Конфиг неполный. Перевыпустите ключ.',
@@ -186,8 +204,24 @@ class TunnelController extends Notifier<TunnelStatus> {
         sessionName: config.server.displayFullTitle,
         tunnelAddress: config.address,
       );
+      analytics.event(
+        AnalyticsEventName.connectSuccess,
+        props: {
+          'server_id': config.server.id,
+          'server_name': config.server.name,
+          'is_cascade': config.server.isCascade,
+          'duration_ms': DateTime.now().difference(startedAt).inMilliseconds,
+        },
+      );
       _startStats();
     } catch (e) {
+      analytics.event(
+        AnalyticsEventName.connectFailed,
+        props: {
+          if (server != null) 'server_id': server.id,
+          'reason': _reasonCode(e),
+        },
+      );
       state = state.copyWith(
         state: TunnelState.down,
         error: _humanError(e),
@@ -197,12 +231,16 @@ class TunnelController extends Notifier<TunnelStatus> {
 
   /// Опускает туннель.
   Future<void> disconnect() async {
+    final wasUp = state.isUp;
     state = state.copyWith(state: TunnelState.disconnecting);
     _statsTimer?.cancel();
     try {
       await _tunnel.disconnect();
     } finally {
       state = const TunnelStatus(state: TunnelState.down);
+    }
+    if (wasUp) {
+      ref.read(analyticsProvider).event(AnalyticsEventName.disconnect);
     }
   }
 
@@ -234,6 +272,18 @@ class TunnelController extends Notifier<TunnelStatus> {
       return match?.group(1) ?? 'Не удалось подключиться';
     }
     return 'Не удалось подключиться';
+  }
+
+  /// Машинный код причины сбоя для аналитики (без свободного текста).
+  String _reasonCode(Object e) {
+    final text = e.toString();
+    for (final code in const [
+      'no_subscription', 'server_full', 'server_error', 'no_servers',
+      'permission_denied', 'conflict', 'timeout', 'cancelled',
+    ]) {
+      if (text.contains(code)) return code;
+    }
+    return 'unknown';
   }
 }
 

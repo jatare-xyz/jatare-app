@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analytics/analytics.dart';
 import '../api/jatare_api.dart';
 import '../api/models.dart';
+import '../state/analytics.dart';
 import '../state/servers.dart';
 import '../state/session.dart';
 import '../theme/jatare_theme.dart';
@@ -35,6 +37,7 @@ class _TrialOfferCardState extends ConsumerState<TrialOfferCard> {
 
     try {
       final result = await api.startTrial();
+      ref.read(analyticsProvider).event(AnalyticsEventName.trialStarted);
       // Тест даёт активную подписку — обновляем профиль и подписку, чтобы
       // экраны сразу показали новое состояние.
       await ref.read(sessionProvider.notifier).refreshProfile();

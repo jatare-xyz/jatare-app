@@ -70,9 +70,14 @@ build_bundle_native() {
   echo "== flutter build linux --release =="
   export PATH="$FLUTTER_DIR/bin:$PATH"
   export PUB_CACHE
+  # Символы Dart (--split-debug-info) — для читаемых крэшей в GlitchTip.
+  local symbols="$ROOT/build/symbols/linux"
+  mkdir -p "$symbols"
   ( cd "$ROOT" && flutter build linux --release \
+      --split-debug-info="$symbols" \
       --build-name "$VERSION" --build-number "$BUILD" \
-      --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD" )
+      --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD" \
+      --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" )
 }
 
 run_packaging_native() {

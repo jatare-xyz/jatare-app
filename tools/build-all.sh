@@ -140,10 +140,18 @@ build_android() {
 
   command -v flutter >/dev/null 2>&1 || die "не найден flutter (FLUTTER_DIR=$FLUTTER_DIR)"
 
+  # Символы Dart (--split-debug-info): нужны, чтобы крэш-репорты в GlitchTip
+  # читались со стектрейсом. Загружает их sentry_dart_plugin при релизной сборке
+  # (в CI), локально они просто остаются в build/symbols/android.
+  local symbols="$ROOT/build/symbols/android"
+  mkdir -p "$symbols"
+
   ( cd "$ROOT" && flutter build apk --release \
       --target-platform android-arm64,android-x64 \
+      --split-debug-info="$symbols" \
       --build-name "$VERSION" --build-number "$BUILD" \
-      --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD" )
+      --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD" \
+      --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" )
 
   local apk="$ROOT/build/app/outputs/flutter-apk/app-release.apk"
   [ -f "$apk" ] || die "APK не найден: $apk"

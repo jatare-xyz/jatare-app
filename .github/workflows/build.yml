@@ -118,6 +118,13 @@ jobs:
       GRADLE_USER_HOME: ${{ github.workspace }}/.gradle
       # Пусто, если секрет не задан — тогда релизная подпись пропускается.
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      # Символы в GlitchTip и DSN, зашиваемый в сборку (крэш-репорты).
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      # Имя релиза — то же, что приложение сообщает в отчётах (см.
+      # lib/analytics/crash.dart, crashRelease()), иначе GlitchTip не свяжет
+      # крэш с загруженными символами.
+      SENTRY_RELEASE: jatare_app@${{ needs.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -170,6 +177,13 @@ jobs:
             --version "${{ needs.meta.outputs.version }}" \
             --build "${{ needs.meta.outputs.build }}" \
             --platforms android
+      - name: Загрузить символы в GlitchTip
+        if: env.SENTRY_AUTH_TOKEN != ''
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          dart run sentry_dart_plugin
       - uses: actions/upload-artifact@v7
         with:
           name: android
@@ -183,6 +197,9 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       APPIMAGE_EXTRACT_AND_RUN: '1'   # appimagetool без FUSE (страховка)
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      SENTRY_RELEASE: jatare_app@${{ needs.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v5
       - name: Зависимости сборки и упаковки
@@ -208,6 +225,13 @@ jobs:
             --version "${{ needs.meta.outputs.version }}" \
             --build "${{ needs.meta.outputs.build }}" \
             --platforms linux --linux-native
+      - name: Загрузить символы в GlitchTip
+        if: env.SENTRY_AUTH_TOKEN != ''
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          dart run sentry_dart_plugin
       - name: Проверка glibc-планки (информационно)
         run: |
           bundle="build/linux/x64/release/bundle/jatare_app"
@@ -228,6 +252,10 @@ jobs:
   windows:
     needs: [meta, check]
     runs-on: windows-latest
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      SENTRY_RELEASE: jatare_app@${{ needs.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -250,6 +278,14 @@ jobs:
             --version "${{ needs.meta.outputs.version }}" \
             --build "${{ needs.meta.outputs.build }}" \
             --platforms windows
+      - name: Загрузить символы в GlitchTip
+        if: env.SENTRY_AUTH_TOKEN != ''
+        shell: bash
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          dart run sentry_dart_plugin
       - uses: actions/upload-artifact@v7
         with:
           name: windows

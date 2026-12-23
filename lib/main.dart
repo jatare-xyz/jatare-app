@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/router.dart';
 import 'app/tray.dart';
 import 'app/window_lifecycle.dart';
+import 'state/analytics.dart';
 import 'state/tunnel.dart';
 
 /// Десктопная интеграция (трей + сворачивание окна). Держим ссылку, чтобы
@@ -19,6 +21,21 @@ Future<void> main() async {
 
   final container = ProviderContainer();
   desktopIntegration = await _initDesktop(container);
+
+  // Сбрасываем накопленные события аналитики при уходе приложения в фон/выходе,
+  // чтобы они не потерялись.
+  AppLifecycleListener(
+    onExitRequested: () async {
+      await container.read(telemetryClientProvider).flush();
+      return AppExitResponse.exit;
+    },
+    onStateChange: (state) {
+      if (state == AppLifecycleState.paused ||
+          state == AppLifecycleState.detached) {
+        unawaited(container.read(telemetryClientProvider).flush());
+      }
+    },
+  );
 
   runApp(
     UncontrolledProviderScope(
