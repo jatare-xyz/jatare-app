@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analytics/analytics.dart';
 import '../api/jatare_api.dart';
 import '../api/models.dart';
 import '../app/app_version.dart';
 import '../app/client_os.dart';
 import '../update/update_installer.dart';
+import 'analytics.dart';
 import 'update_storage.dart';
 
 /// Состояние доступного обновления для плашки в интерфейсе.
@@ -108,6 +110,10 @@ class UpdateController extends Notifier<UpdateState> {
         // Плашку скрыли именно для этой версии — не показываем снова.
         dismissed: dismissedVersion == release.version,
       );
+      // Плашка показывается (пользователь её ещё не скрыл) — фиксируем показ.
+      if (state.visible) {
+        ref.read(analyticsProvider).event(AnalyticsEventName.updateShown);
+      }
     } catch (_) {
       // Проверка обновления не должна мешать работе приложения.
     }
@@ -140,6 +146,8 @@ class UpdateController extends Notifier<UpdateState> {
       );
       if (path != null) {
         await installer.install(path);
+        // Версию в props не кладём: в белом списке полей её нет.
+        ref.read(analyticsProvider).event(AnalyticsEventName.updateInstalled);
       }
     } catch (e) {
       state = state.copyWith(
@@ -157,7 +165,7 @@ class UpdateController extends Notifier<UpdateState> {
         ? release!.downloadUrl
         : (release?.pageUrl ?? '');
     if (url.isEmpty) return;
-    await ref.read(updateInstallerProvider).openUrl(url);
+    await ref.read(updateInstallerProvider).openUrl(downloadPageUrl(url));
   }
 
   /// Скрывает плашку для текущей предложенной версии.
@@ -212,4 +220,26 @@ bool get updateSupported {
   return defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.linux;
+}
+
+/// Дополняет адрес страницы скачивания якорем на раздел нужной ОС.
+///
+/// Бэкенд уже отдаёт ссылку с якорем (`/download/#linux`), но при старом
+/// бэкенде или запасном `page_url` приходит общая `/download/` — тогда клиент
+/// сам подставляет раздел, чтобы пользователь попал сразу на свой блок, а не
+/// на верх страницы. Ссылки на файлы (APK/MSI) и адреса с якорем не трогаем.
+String downloadPageUrl(String url, {TargetPlatform? platform}) {
+  final target = platform ?? defaultTargetPlatform;
+  final anchor = switch (target) {
+    TargetPlatform.android => 'android',
+    TargetPlatform.windows => 'windows',
+    TargetPlatform.linux => 'linux',
+    _ => '',
+  };
+  if (anchor.isEmpty) return url;
+  final uri = Uri.tryParse(url);
+  if (uri == null) return url;
+  // Дополняем только страницу скачивания на сайте и только если якоря ещё нет.
+  if (!uri.path.endsWith('/download/') || uri.fragment.isNotEmpty) return url;
+  return uri.replace(fragment: anchor).toString();
 }

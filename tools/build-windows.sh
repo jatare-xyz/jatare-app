@@ -65,9 +65,15 @@ if [ "$DO_BUILD" = 1 ]; then
   bash "$HERE/build-helper-windows.sh"
 
   echo "== flutter build windows --release =="
+  # Символы Dart (--split-debug-info) — для читаемых крэшей в GlitchTip;
+  # загружает их sentry_dart_plugin при релизной сборке в CI.
+  SYMBOLS="$ROOT/build/symbols/windows"
+  mkdir -p "$SYMBOLS"
   ( cd "$ROOT" && flutter build windows --release \
+      --split-debug-info="$SYMBOLS" \
       --build-name "$VERSION" --build-number "$BUILD" \
-      --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD" )
+      --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD" \
+      --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" )
 fi
 
 BUNDLE="$ROOT/build/windows/x64/runner/Release"

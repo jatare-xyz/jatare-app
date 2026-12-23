@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analytics/analytics.dart';
 import '../api/jatare_api.dart';
 import '../api/models.dart';
+import 'analytics.dart';
 import 'server_storage.dart';
 import 'session.dart';
 
@@ -61,6 +63,16 @@ class SelectedServerIdController extends Notifier<int?> {
   Future<void> select(int serverId) async {
     state = serverId;
     await ref.read(serverSelectionStorageProvider).write(serverId);
+    final servers = ref.read(serversProvider).value ?? const <VpnServer>[];
+    final server = servers.where((s) => s.id == serverId).firstOrNull;
+    ref.read(analyticsProvider).event(
+          AnalyticsEventName.serverSelected,
+          props: {
+            'server_id': serverId,
+            if (server != null) 'server_name': server.name,
+            if (server != null) 'is_cascade': server.isCascade,
+          },
+        );
   }
 }
 

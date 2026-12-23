@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../analytics/analytics.dart';
 import '../api/jatare_api.dart';
 import '../api/models.dart';
 import '../app/client_os.dart';
+import 'analytics.dart';
 import 'token_storage.dart';
 import 'tunnel.dart';
 
@@ -58,7 +60,9 @@ class SessionController extends AsyncNotifier<Session> {
   }
 
   /// Сохраняет токен после успешного входа и загружает профиль.
-  Future<void> signIn(String token) async {
+  ///
+  /// `method` — способ входа (`telegram`/`vk`) для аналитики.
+  Future<void> signIn(String token, {String? method}) async {
     state = const AsyncValue.loading();
     final storage = ref.read(tokenStorageProvider);
     await storage.write(token);
@@ -67,6 +71,11 @@ class SessionController extends AsyncNotifier<Session> {
       final customer = await api.me();
       await _reportDevice(api);
       state = AsyncValue.data(SessionSignedIn(api: api, customer: customer));
+      // Событие — после установки сессии, чтобы ушло уже с токеном.
+      ref.read(analyticsProvider).event(
+            AnalyticsEventName.signIn,
+            props: {if (method != null) 'method': method},
+          );
     } catch (e, st) {
       await storage.clear();
       state = AsyncValue.error(e, st);
@@ -104,6 +113,9 @@ class SessionController extends AsyncNotifier<Session> {
         // Даже если сервер недоступен, локально выходим.
       }
     }
+    // Событие до выхода: после очистки токена оно уйдёт анонимным, а нам важно
+    // связать его с клиентом.
+    ref.read(analyticsProvider).event(AnalyticsEventName.signOut);
     await ref.read(tokenStorageProvider).clear();
     state = const AsyncValue.data(SessionSignedOut());
   }

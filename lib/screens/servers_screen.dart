@@ -20,7 +20,33 @@ class ServersScreen extends ConsumerWidget {
     final selected = ref.watch(selectedServerProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Серверы')),
+      appBar: AppBar(
+        title: const Text('Серверы'),
+        actions: [
+          // Потянуть список вниз можно не на всех платформах (Linux, Windows),
+          // поэтому обновление доступно и кнопкой в правом верхнем углу.
+          if (servers.isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: JatareColors.coral,
+                  ),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              tooltip: 'Обновить',
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: () => ref.invalidate(serversProvider),
+            ),
+        ],
+      ),
       body: RefreshIndicator(
         color: JatareColors.coral,
         onRefresh: () async => ref.invalidate(serversProvider),

@@ -23,9 +23,13 @@ if [ "${DO_BUILD:-1}" = 1 ]; then
   # Чистим Linux-сборку: CMakeCache.txt из хостовой сборки указывает на путь
   # хоста и конфликтует с путём внутри контейнера (/work).
   rm -rf "$ROOT/build/linux"
+  # Символы Dart (--split-debug-info) — для читаемых крэшей в GlitchTip.
+  mkdir -p "$ROOT/build/symbols/linux"
   ( cd "$ROOT" && flutter build linux --release \
+      --split-debug-info="$ROOT/build/symbols/linux" \
       --build-name "$VERSION" --build-number "$BUILD" \
-      --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD" )
+      --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD" \
+      --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" )
 fi
 
 mkdir -p "$DIST"
