@@ -157,7 +157,7 @@ class UpdateController extends Notifier<UpdateState> {
         ? release!.downloadUrl
         : (release?.pageUrl ?? '');
     if (url.isEmpty) return;
-    await ref.read(updateInstallerProvider).openUrl(url);
+    await ref.read(updateInstallerProvider).openUrl(downloadPageUrl(url));
   }
 
   /// Скрывает плашку для текущей предложенной версии.
@@ -212,4 +212,26 @@ bool get updateSupported {
   return defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.linux;
+}
+
+/// Дополняет адрес страницы скачивания якорем на раздел нужной ОС.
+///
+/// Бэкенд уже отдаёт ссылку с якорем (`/download/#linux`), но при старом
+/// бэкенде или запасном `page_url` приходит общая `/download/` — тогда клиент
+/// сам подставляет раздел, чтобы пользователь попал сразу на свой блок, а не
+/// на верх страницы. Ссылки на файлы (APK/MSI) и адреса с якорем не трогаем.
+String downloadPageUrl(String url, {TargetPlatform? platform}) {
+  final target = platform ?? defaultTargetPlatform;
+  final anchor = switch (target) {
+    TargetPlatform.android => 'android',
+    TargetPlatform.windows => 'windows',
+    TargetPlatform.linux => 'linux',
+    _ => '',
+  };
+  if (anchor.isEmpty) return url;
+  final uri = Uri.tryParse(url);
+  if (uri == null) return url;
+  // Дополняем только страницу скачивания на сайте и только если якоря ещё нет.
+  if (!uri.path.endsWith('/download/') || uri.fragment.isNotEmpty) return url;
+  return uri.replace(fragment: anchor).toString();
 }

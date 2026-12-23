@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jatare_app/api/jatare_api.dart';
@@ -94,6 +95,36 @@ void main() {
     }
   }
 
+  group('downloadPageUrl', () {
+    test('подставляет якорь раздела по платформе', () {
+      expect(downloadPageUrl('https://jatare.xyz/download/',
+              platform: TargetPlatform.linux),
+          'https://jatare.xyz/download/#linux');
+      expect(downloadPageUrl('https://jatare.xyz/download/',
+              platform: TargetPlatform.windows),
+          'https://jatare.xyz/download/#windows');
+      expect(downloadPageUrl('https://jatare.xyz/download/',
+              platform: TargetPlatform.android),
+          'https://jatare.xyz/download/#android');
+    });
+
+    test('не трогает ссылку на файл', () {
+      const apk = 'https://github.com/jatare-xyz/jatare-app/releases/download/'
+          'v9.9.9/jatare-9.9.9-7-android.apk';
+      expect(downloadPageUrl(apk, platform: TargetPlatform.android), apk);
+    });
+
+    test('не дублирует уже заданный якорь', () {
+      const url = 'https://jatare.xyz/download/#linux';
+      expect(downloadPageUrl(url, platform: TargetPlatform.linux), url);
+    });
+
+    test('неизвестная платформа — ссылка как есть', () {
+      const url = 'https://jatare.xyz/download/';
+      expect(downloadPageUrl(url, platform: TargetPlatform.iOS), url);
+    });
+  });
+
   group('UpdateState', () {
     test('нет обновления — плашка скрыта', () {
       const state = UpdateState(
@@ -170,7 +201,24 @@ void main() {
       await settle(container);
 
       await container.read(updateProvider.notifier).openDownloadPage();
+      // Ссылка на файл (APK/MSI) открывается как есть, без якоря.
       expect(installer.opened, ['https://example.test/jatare.apk']);
+    });
+
+    test('openDownloadPage дополняет общую страницу якорем раздела', () async {
+      const release = AppRelease(
+        version: '99.0.0',
+        downloadUrl: 'https://jatare.xyz/download/',
+      );
+      final installer = _FakeInstaller();
+      final container = _container(release, installer);
+      container.read(updateProvider);
+      await settle(container);
+
+      await container.read(updateProvider.notifier).openDownloadPage();
+      // В тестах платформа — та, на которой запущен прогон, поэтому сверяем
+      // только то, что якорь появился и путь — страница скачивания.
+      expect(installer.opened.single, startsWith('https://jatare.xyz/download/#'));
     });
 
     test('пустой релиз — плашка не показывается', () async {
