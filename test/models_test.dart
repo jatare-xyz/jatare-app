@@ -213,15 +213,41 @@ void main() {
         'title': 'Россия (RU2)',
         'full_title': '🇷🇺 Россия (RU2)',
         'flag': '🇷🇺',
+        'exit_flag': '🇫🇮',
         'is_cascade': true,
         'is_online': true,
         'is_full': false,
       });
       expect(server.flag, '🇷🇺');
+      expect(server.exitFlag, '🇫🇮');
       expect(server.isCascade, isTrue);
       expect(server.isAvailable, isTrue);
       expect(server.displayTitle, 'Россия (RU2)');
       expect(server.displayFullTitle, '🇷🇺 Россия (RU2)');
+      // В списке у каскада показываем флаг страны выхода.
+      expect(server.displayFlag, '🇫🇮');
+    });
+
+    test('у прямого сервера флаг в списке — свой', () {
+      final server = VpnServer.fromJson({
+        'id': 1,
+        'name': 'FI1',
+        'flag': '🇫🇮',
+        'exit_flag': '🇫🇮',
+        'is_cascade': false,
+      });
+      expect(server.displayFlag, '🇫🇮');
+    });
+
+    test('каскад без exit_flag (старый бэкенд) — флаг входа', () {
+      final server = VpnServer.fromJson({
+        'id': 2,
+        'name': 'RU2',
+        'flag': '🇷🇺',
+        'is_cascade': true,
+      });
+      expect(server.exitFlag, isEmpty);
+      expect(server.displayFlag, '🇷🇺');
     });
   });
 

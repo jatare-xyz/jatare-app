@@ -219,6 +219,7 @@ class VpnServer {
     this.title = '',
     this.fullTitle = '',
     this.flag = '',
+    this.exitFlag = '',
     this.country = '',
     this.countryCode = '',
     this.city = '',
@@ -247,6 +248,12 @@ class VpnServer {
   final String fullTitle;
 
   final String flag;
+
+  /// Флаг страны выхода: у каскада — куда реально уходит трафик. В списке
+  /// показываем именно его (пользователю важнее страна выхода). Для прямого
+  /// сервера совпадает с [flag]. Может быть пустым у старого бэкенда.
+  final String exitFlag;
+
   final String country;
   final String countryCode;
   final String city;
@@ -268,6 +275,7 @@ class VpnServer {
         title: json['title'] as String? ?? '',
         fullTitle: json['full_title'] as String? ?? '',
         flag: json['flag'] as String? ?? '',
+        exitFlag: json['exit_flag'] as String? ?? '',
         country: json['country'] as String? ?? '',
         countryCode: json['country_code'] as String? ?? '',
         city: json['city'] as String? ?? '',
@@ -298,6 +306,13 @@ class VpnServer {
     return flag.isEmpty ? base : '$flag $base';
   }
 
+  /// Флаг для иконки в списке: у каскада — страна выхода, иначе — страна
+  /// сервера. Пустая строка, если флага нет (тогда покажем «🌐»).
+  String get displayFlag {
+    if (isCascade && exitFlag.trim().isNotEmpty) return exitFlag.trim();
+    return flag;
+  }
+
   bool get isAvailable => isOnline && !isFull;
 
   /// Можно ли выбрать сервер для подключения. Занятые выбрать нельзя;
@@ -321,6 +336,7 @@ class VpnConfigSummary {
     required this.serverName,
     required this.serverLabel,
     required this.serverFlag,
+    this.serverExitFlag = '',
     this.createdAt,
     this.hasConf = false,
   });
@@ -330,6 +346,7 @@ class VpnConfigSummary {
   final String serverName;
   final String serverLabel;
   final String serverFlag;
+  final String serverExitFlag;
   final DateTime? createdAt;
   final bool hasConf;
 
@@ -341,6 +358,7 @@ class VpnConfigSummary {
       serverName: server['name'] as String? ?? '',
       serverLabel: server['label'] as String? ?? '',
       serverFlag: server['flag'] as String? ?? '',
+      serverExitFlag: server['exit_flag'] as String? ?? '',
       createdAt: _date(json['created_at']),
       hasConf: json['has_conf'] as bool? ?? false,
     );
@@ -428,6 +446,7 @@ class ConfigServer {
     this.countryCode = '',
     this.city = '',
     this.flag = '',
+    this.exitFlag = '',
     this.isCascade = false,
     this.routeLabel = '',
   });
@@ -447,6 +466,10 @@ class ConfigServer {
   final String countryCode;
   final String city;
   final String flag;
+
+  /// Флаг страны выхода (у каскада — куда уходит трафик).
+  final String exitFlag;
+
   final bool isCascade;
   final String routeLabel;
 
@@ -461,6 +484,7 @@ class ConfigServer {
         countryCode: json['country_code'] as String? ?? '',
         city: json['city'] as String? ?? '',
         flag: json['flag'] as String? ?? '',
+        exitFlag: json['exit_flag'] as String? ?? '',
         isCascade: json['is_cascade'] as bool? ?? false,
         routeLabel: json['route_label'] as String? ?? '',
       );
@@ -473,6 +497,12 @@ class ConfigServer {
         ? title.trim()
         : (label.trim().isNotEmpty ? label.trim() : name);
     return flag.isEmpty ? base : '$flag $base';
+  }
+
+  /// Флаг страны выхода: у каскада — куда уходит трафик, иначе — свой.
+  String get displayFlag {
+    if (isCascade && exitFlag.trim().isNotEmpty) return exitFlag.trim();
+    return flag;
   }
 
   /// Имя подключения в системе — как `server.config_name` на сайте.

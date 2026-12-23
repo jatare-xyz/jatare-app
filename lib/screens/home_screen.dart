@@ -463,7 +463,7 @@ class ServerTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                server.flag.isNotEmpty ? server.flag : '🌐',
+                server.displayFlag.isNotEmpty ? server.displayFlag : '🌐',
                 style: const TextStyle(fontSize: 22),
               ),
             ),
