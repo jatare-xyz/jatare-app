@@ -26,15 +26,14 @@ MAINTAINER_EMAIL="${MAINTAINER_EMAIL:-support@jatare.xyz}"
 # необходимости можно переопределить: LICENSE_ID=proprietary tools/build-linux.sh ...
 LICENSE_ID="${LICENSE_ID:-MIT}"
 
-# Зависимости: GTK 3, libsecret (хранилище токена), polkit (pkexec для туннеля),
-# iproute2 (helper вызывает `ip`). Для deb имена другие — см. make-deb.sh.
 # Зависимости: GTK 3, libsecret (хранилище токена), polkit (pkexec для
 # туннеля), iproute2 (helper вызывает `ip`), systemd (постоянный демон
 # туннеля). Для deb имена другие — см. make-deb.sh. libx11/libxi нужны
-# плагинам трея на рантайме (обычно уже есть).
-RPM_DEPS="gtk3 libsecret polkit iproute2 systemd libX11 libXi"
-PACMAN_DEPS="gtk3 libsecret polkit iproute2 systemd libx11 libxi"
-DEB_DEPS="libgtk-3-0, libsecret-1-0, policykit-1, iproute2, systemd, libx11-6, libxi6"
+# плагинам трея на рантайме (обычно уже есть). libcurl — транспорт
+# sentry-native (крэш-репорты), линкуется в libsentry.so.
+RPM_DEPS="gtk3 libsecret polkit iproute2 systemd libX11 libXi libcurl"
+PACMAN_DEPS="gtk3 libsecret polkit iproute2 systemd libx11 libxi libcurl"
+DEB_DEPS="libgtk-3-0, libsecret-1-0, policykit-1, iproute2, systemd, libx11-6, libxi6, libcurl4"
 
 # Каталоги установки (те же, что знает приложение и polkit-политика).
 INSTALL_PREFIX="/opt/jatare"
