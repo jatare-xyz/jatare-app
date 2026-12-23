@@ -17,6 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       clang cmake ninja-build pkg-config \
       libgtk-3-dev libsecret-1-dev liblzma-dev libstdc++-12-dev \
       libx11-dev libxi-dev \
+      # libcurl: транспорт sentry-native (крэш-репорты) на Linux.
+      libcurl4-openssl-dev \
       # Упаковка.
       dpkg-dev rpm libarchive-tools patchelf zstd xz-utils file \
       fakeroot ca-certificates curl git unzip \

@@ -17,6 +17,8 @@ Requires:       iproute2
 Requires:       systemd
 Requires:       libX11
 Requires:       libXi
+# Транспорт sentry-native (крэш-репорты) — линкуется в libsentry.so.
+Requires:       libcurl
 
 Requires(post): systemd
 Requires(preun): systemd

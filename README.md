@@ -71,7 +71,8 @@ Linux).
 - Go 1.25+ **с патчем `CLOCK_BOOTTIME`** (см. `tools/README.md`) — чтобы
   таймеры туннеля переживали сон устройства, как в официальном клиенте AmneziaWG
 - Для Linux: GTK 3, CMake, Ninja, `clang`, `pkg-config`, `libsecret`
-  (Secret Service) и `pkexec` (polkit) — см. «Linux» ниже.
+  (Secret Service), `libcurl` (транспорт крэш-репортов sentry-native) и
+  `pkexec` (polkit) — см. «Linux» ниже.
 - Для Windows: **Visual Studio** с «Desktop development with C++» (для
   `flutter build windows`) и **Go 1.26+** (для сборки helper-службы). Сборка
   идёт только на Windows — см. «Windows» ниже.
