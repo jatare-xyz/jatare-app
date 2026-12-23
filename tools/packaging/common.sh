@@ -32,7 +32,7 @@ LICENSE_ID="${LICENSE_ID:-MIT}"
 # плагинам трея на рантайме (обычно уже есть). libcurl — транспорт
 # sentry-native (крэш-репорты), линкуется в libsentry.so.
 RPM_DEPS="gtk3 libsecret polkit iproute2 systemd libX11 libXi libcurl"
-PACMAN_DEPS="gtk3 libsecret polkit iproute2 systemd libx11 libxi libcurl"
+PACMAN_DEPS="gtk3 libsecret polkit iproute2 systemd libx11 libxi curl"
 DEB_DEPS="libgtk-3-0, libsecret-1-0, policykit-1, iproute2, systemd, libx11-6, libxi6, libcurl4"
 
 # Каталоги установки (те же, что знает приложение и polkit-политика).
