@@ -17,6 +17,7 @@ import '../state/split_tunnel.dart';
 import '../theme/jatare_theme.dart';
 import '../tunnel/jatare_tunnel.dart';
 import '../widgets/jatare_widgets.dart';
+import '../widgets/referral_card.dart';
 import '../widgets/trial_offer.dart';
 import '../widgets/update_banner.dart';
 
@@ -131,6 +132,7 @@ class AccountScreen extends ConsumerWidget {
             ),
           ),
           const TrialOfferCard(),
+          const ReferralCard(),
           const SizedBox(height: 20),
           if (launchSettingsSupported) ...[
             Text('Запуск', style: Theme.of(context).textTheme.titleLarge),

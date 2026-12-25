@@ -17,6 +17,7 @@ class Customer {
     this.vkId,
     this.vkUrl,
     this.botLink,
+    this.referralLink,
     this.device,
     this.devices = const [],
     this.registeredAt,
@@ -38,6 +39,10 @@ class Customer {
   /// Ссылка на бота (Telegram или ВК), где оформляется подписка. Приходит с
   /// бэкенда в зависимости от платформы аккаунта. `null` — неизвестна.
   final String? botLink;
+
+  /// Персональная реферальная ссылка «приведи друга». `null` — платформа
+  /// аккаунта неизвестна (тогда приглашать некуда).
+  final String? referralLink;
 
   final String? device;
 
@@ -63,6 +68,7 @@ class Customer {
         vkId: (json['vk_id'] as num?)?.toInt(),
         vkUrl: json['vk_url'] as String?,
         botLink: json['bot_link'] as String?,
+        referralLink: json['referral_link'] as String?,
         device: json['device'] as String?,
         devices: _stringList(json['devices']),
         registeredAt: _date(json['registered_at']),
@@ -150,6 +156,38 @@ class TrialResult {
         days: (json['days'] as num?)?.toInt() ?? 0,
         trialAvailable: json['trial_available'] as bool? ?? false,
       );
+}
+
+/// Реферальная программа (`GET /referral`).
+///
+/// Персональная ссылка «приведи друга» и результат: сколько человек уже
+/// оплатили подписку по ней. Награда — месяц доступа за каждого оплатившего,
+/// и пригласившему, и приглашённому (см. `billing/referral.py`).
+class Referral {
+  const Referral({
+    this.link,
+    this.invited = 0,
+    this.monthsPerFriend = 1,
+  });
+
+  /// Персональная ссылка (Telegram или ВК). `null` — платформа аккаунта
+  /// неизвестна, приглашать некуда.
+  final String? link;
+
+  /// Сколько приведённых клиентов оплатили подписку (начислено наград).
+  final int invited;
+
+  /// Сколько месяцев доступа начисляется за каждого оплатившего друга.
+  final int monthsPerFriend;
+
+  factory Referral.fromJson(Map<String, dynamic> json) => Referral(
+        link: json['link'] as String?,
+        invited: (json['invited'] as num?)?.toInt() ?? 0,
+        monthsPerFriend: (json['months_per_friend'] as num?)?.toInt() ?? 1,
+      );
+
+  /// Есть ли ссылка, которой можно поделиться.
+  bool get hasLink => (link ?? '').isNotEmpty;
 }
 
 /// Последний релиз приложения (`GET /app/release`) — проверка обновлений.
