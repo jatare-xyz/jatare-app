@@ -1,18 +1,23 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/models.dart';
 import '../app/app_version.dart';
+import '../app/autostart.dart';
 import '../bot_links.dart';
 import '../state/analytics.dart';
 import '../state/analytics_storage.dart';
+import '../state/autostart.dart';
 import '../state/servers.dart';
 import '../state/session.dart';
 import '../state/split_tunnel.dart';
 import '../theme/jatare_theme.dart';
 import '../tunnel/jatare_tunnel.dart';
 import '../widgets/jatare_widgets.dart';
+import '../widgets/referral_card.dart';
 import '../widgets/trial_offer.dart';
 import '../widgets/update_banner.dart';
 
@@ -127,7 +132,14 @@ class AccountScreen extends ConsumerWidget {
             ),
           ),
           const TrialOfferCard(),
+          const ReferralCard(),
           const SizedBox(height: 20),
+          if (launchSettingsSupported) ...[
+            Text('Запуск', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 10),
+            const _LaunchSettingsSection(),
+            const SizedBox(height: 20),
+          ],
           if (JatareTunnel.isSplitTunnelSupported) ...[
             Text('Подключение', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 10),
@@ -289,6 +301,106 @@ class AccountScreen extends ConsumerWidget {
     if (confirmed == true) {
       await ref.read(sessionProvider.notifier).signOut();
     }
+  }
+}
+
+/// Раздел «Запуск»: автозапуск при входе в систему и автоподключение.
+///
+/// Обе настройки по умолчанию выключены — включаются только здесь, в профиле.
+class _LaunchSettingsSection extends ConsumerWidget {
+  const _LaunchSettingsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final launch = ref.watch(launchSettingsProvider);
+    final controller = ref.read(launchSettingsProvider.notifier);
+
+    return Column(
+      children: [
+        _ToggleRow(
+          icon: Icons.power_settings_new_rounded,
+          title: 'Запускать при входе в систему',
+          subtitle: 'Приложение открывается свёрнутым в трей, VPN продолжает '
+              'работать.',
+          value: launch.autostart,
+          enabled: !launch.loading,
+          onChanged: (value) => unawaited(controller.setAutostart(value)),
+        ),
+        const SizedBox(height: 10),
+        _ToggleRow(
+          icon: Icons.bolt_rounded,
+          title: 'Подключаться автоматически',
+          subtitle: 'Поднимать VPN сразу при запуске приложения.',
+          value: launch.autoconnect,
+          enabled: !launch.loading,
+          onChanged: (value) => unawaited(controller.setAutoconnect(value)),
+        ),
+        if (launch.error != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            launch.error!,
+            style: const TextStyle(color: JatareColors.coral, fontSize: 13),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Карточка-переключатель с иконкой, заголовком и пояснением.
+class _ToggleRow extends StatelessWidget {
+  const _ToggleRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = JatarePalette.of(context);
+    return JatareCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: p.text, size: 22),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15.5,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(color: p.muted, fontSize: 13, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch(
+            value: value,
+            onChanged: enabled ? onChanged : null,
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -180,6 +180,12 @@ class JatareApi {
     return TrialResult.fromJson(json);
   }
 
+  /// Персональная реферальная ссылка «приведи друга» и число приведённых,
+  /// оплативших подписку клиентов.
+  Future<Referral> referral() async {
+    return Referral.fromJson(await _get('/referral'));
+  }
+
   Future<List<Plan>> plans() async {
     final json = await _get('/plans', authorized: false);
     final list = json['plans'] as List<dynamic>? ?? const [];

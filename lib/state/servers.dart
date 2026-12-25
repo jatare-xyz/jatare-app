@@ -24,6 +24,13 @@ final subscriptionProvider =
   return api.subscription();
 });
 
+/// Реферальная программа клиента: персональная ссылка и число приведённых.
+final referralProvider = FutureProvider.autoDispose<Referral>((ref) async {
+  final api = ref.watch(apiProvider);
+  if (api == null) return const Referral();
+  return api.referral();
+});
+
 /// Тарифы. Публичный эндпоинт — доступен без входа.
 final plansProvider = FutureProvider.autoDispose<List<Plan>>((ref) async {
   final api = ref.watch(apiProvider) ?? JatareApi();

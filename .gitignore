@@ -50,6 +50,9 @@ app.*.map.json
 # Артефакты сборки Android
 /android/build/
 
+# Служебный каталог Kotlin-компилятора (создаётся Gradle при сборке)
+/android/.kotlin/
+
 # Артефакты упаковки Linux (.deb/.rpm/.pkg.tar.zst/.AppImage)
 /dist/
 /tools/packaging/.cache/

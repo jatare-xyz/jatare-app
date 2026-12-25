@@ -108,6 +108,20 @@ void main() {
       expect(customer.botLink, isNull);
     });
 
+    test('разбирает реферальную ссылку', () {
+      final customer = Customer.fromJson({
+        'id': 9,
+        'telegram_id': 123,
+        'referral_link': 'https://t.me/jatare_bot?start=ref_9',
+      });
+      expect(customer.referralLink, 'https://t.me/jatare_bot?start=ref_9');
+    });
+
+    test('referralLink пуст, если бэкенд не прислал', () {
+      final customer = Customer.fromJson({'id': 9});
+      expect(customer.referralLink, isNull);
+    });
+
     test('разбирает даты и флаги', () {
       final customer = Customer.fromJson({
         'id': 5,
@@ -248,6 +262,33 @@ void main() {
       });
       expect(server.exitFlag, isEmpty);
       expect(server.displayFlag, '🇷🇺');
+    });
+  });
+
+  group('Referral', () {
+    test('разбирает ответ рефералки', () {
+      final referral = Referral.fromJson({
+        'link': 'https://t.me/jatare_bot?start=ref_9',
+        'invited': 3,
+        'months_per_friend': 1,
+      });
+      expect(referral.link, 'https://t.me/jatare_bot?start=ref_9');
+      expect(referral.invited, 3);
+      expect(referral.monthsPerFriend, 1);
+      expect(referral.hasLink, isTrue);
+    });
+
+    test('терпим к отсутствующим полям', () {
+      final referral = Referral.fromJson(const {});
+      expect(referral.link, isNull);
+      expect(referral.invited, 0);
+      expect(referral.monthsPerFriend, 1);
+      expect(referral.hasLink, isFalse);
+    });
+
+    test('hasLink ложь при пустой ссылке', () {
+      final referral = Referral.fromJson({'link': ''});
+      expect(referral.hasLink, isFalse);
     });
   });
 

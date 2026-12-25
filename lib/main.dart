@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'app/autoconnect.dart';
+import 'app/autostart.dart';
 import 'app/router.dart';
 import 'app/tray.dart';
 import 'app/window_lifecycle.dart';
@@ -16,11 +18,22 @@ import 'state/tunnel.dart';
 /// native-хэндлы трея и слушатели окна не собрал GC.
 DesktopIntegration? desktopIntegration;
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final container = ProviderContainer();
+
+  // Система запускает приложение при входе с аргументом `--autostart` — тогда
+  // окно не показываем, приложение живёт в трее, а туннель поднимается
+  // автоподключением.
+  final startedAutomatically = launchedAutomatically(args);
   desktopIntegration = await _initDesktop(container);
+
+  // Автоподключение: если пользователь включил его в профиле, поднимаем туннель
+  // на старте (в т.ч. при автозапуске). Best-effort — не мешает работе.
+  if (launchSettingsSupported) {
+    unawaited(AutoConnect(container).run());
+  }
 
   // Сбрасываем накопленные события аналитики при уходе приложения в фон/выходе,
   // чтобы они не потерялись.
@@ -43,6 +56,32 @@ Future<void> main() async {
       child: const JatareApp(),
     ),
   );
+
+  if (startedAutomatically) {
+    _startHiddenInTray(desktopIntegration);
+  }
+}
+
+/// Прячет окно в трей при автозапуске.
+///
+/// Окно создаётся до первого кадра, а нативная обвязка показывает его на первом
+/// кадре (Linux — `first-frame`, Windows — `SetNextFrameCallback`). Поэтому
+/// прячем дважды: сразу и ещё раз после первого кадра, — иначе окно осталось бы
+/// видимым. Если трея нет, окно не трогаем: иначе пользователю нечем было бы
+/// его вернуть.
+void _startHiddenInTray(DesktopIntegration? integration) {
+  final window = integration?.window;
+  if (window == null) return;
+  window.hide();
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    window.hide();
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 400), () {
+        // Не прячем, если пользователь успел открыть окно из трея.
+        if (window.isHidden) window.hide();
+      }),
+    );
+  });
 }
 
 /// Десктопная интеграция: трей + сворачивание окна вместо выхода.
