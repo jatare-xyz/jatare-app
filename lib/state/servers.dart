@@ -6,22 +6,48 @@ import '../analytics/analytics.dart';
 import '../api/jatare_api.dart';
 import '../api/models.dart';
 import 'analytics.dart';
+import 'cache_storage.dart';
 import 'server_storage.dart';
 import 'session.dart';
 
 /// Список доступных серверов. Рекомендуемый бэкенд отдаёт первым.
+///
+/// Если API недоступен, отдаём последний закешированный список: показать
+/// устаревшие серверы лучше, чем «не удалось загрузить». Свежий ответ сети
+/// перезаписывает кэш.
 final serversProvider = FutureProvider.autoDispose<List<VpnServer>>((ref) async {
   final api = ref.watch(apiProvider);
+  final cache = ref.watch(appCacheStorageProvider);
   if (api == null) return const [];
-  return api.servers();
+  try {
+    final servers = await api.servers();
+    unawaited(cache.writeServers(servers));
+    return servers;
+  } on ApiException {
+    final cached = await cache.read();
+    if (cached.servers.isNotEmpty) return cached.servers;
+    rethrow;
+  }
 });
 
 /// Подписка клиента.
+///
+/// Как и список серверов, при недоступном API отдаём последнее закешированное
+/// значение, чтобы главный экран не оставался пустым без сети.
 final subscriptionProvider =
     FutureProvider.autoDispose<Subscription>((ref) async {
   final api = ref.watch(apiProvider);
+  final cache = ref.watch(appCacheStorageProvider);
   if (api == null) return const Subscription(isActive: false);
-  return api.subscription();
+  try {
+    final subscription = await api.subscription();
+    unawaited(cache.writeSubscription(subscription));
+    return subscription;
+  } on ApiException {
+    final cached = await cache.read();
+    if (cached.subscription != null) return cached.subscription!;
+    rethrow;
+  }
 });
 
 /// Реферальная программа клиента: персональная ссылка и число приведённых.
