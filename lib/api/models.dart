@@ -90,6 +90,27 @@ class Customer {
     return 'Пользователь';
   }
 
+  /// Сериализация для локального кэша (обратна [fromJson]).
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'first_name': firstName,
+        'last_name': lastName,
+        'full_name': fullName,
+        'telegram_id': telegramId,
+        'telegram_username': telegramUsername,
+        'vk_id': vkId,
+        'vk_url': vkUrl,
+        'bot_link': botLink,
+        'referral_link': referralLink,
+        'device': device,
+        'devices': devices,
+        'registered_at': registeredAt?.toIso8601String(),
+        'used_trial': usedTrial,
+        'trial_available': trialAvailable,
+        'has_active_subscription': hasActiveSubscription,
+        'active_until': activeUntil?.toIso8601String(),
+      };
+
   /// Подпись аккаунта под именем: `@username` в Telegram или ссылка на ВК.
   /// Пусто, если показывать нечего.
   String get accountHandle {
@@ -124,6 +145,15 @@ class Subscription {
         usedTrial: json['used_trial'] as bool? ?? false,
         trialAvailable: json['trial_available'] as bool? ?? false,
       );
+
+  /// Сериализация для локального кэша (обратна [fromJson]).
+  Map<String, dynamic> toJson() => {
+        'is_active': isActive,
+        'active_until': activeUntil?.toIso8601String(),
+        'is_trial': isTrial,
+        'used_trial': usedTrial,
+        'trial_available': trialAvailable,
+      };
 }
 
 /// Результат включения бесплатного теста (`POST /trial`).
@@ -327,6 +357,30 @@ class VpnServer {
         statusNote: json['status_note'] as String? ?? '',
         isForRussia: json['is_for_russia'] as bool? ?? false,
       );
+
+  /// Сериализация для локального кэша (обратна [fromJson]).
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'acontrol_id': acontrolId,
+        'name': name,
+        'label': label,
+        'title': title,
+        'full_title': fullTitle,
+        'flag': flag,
+        'exit_flag': exitFlag,
+        'country': country,
+        'country_code': countryCode,
+        'city': city,
+        'location': location,
+        'route_label': routeLabel,
+        'is_cascade': isCascade,
+        'is_default': isDefault,
+        'is_full': isFull,
+        'is_online': isOnline,
+        'status_label': statusLabel,
+        'status_note': statusNote,
+        'is_for_russia': isForRussia,
+      };
 
   /// Название для строки списка: читаемое с бэкенда, иначе — фолбэк.
   String get displayTitle {

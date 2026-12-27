@@ -314,4 +314,98 @@ void main() {
       expect(release.downloadUrl, isEmpty);
     });
   });
+
+  group('сериализация в кэш (toJson/fromJson)', () {
+    test('Customer переживает круг', () {
+      final customer = Customer(
+        id: 7,
+        firstName: 'Иван',
+        lastName: 'Петров',
+        fullName: 'Иван Петров',
+        telegramId: 42,
+        telegramUsername: 'ivan',
+        vkId: 99,
+        botLink: 'https://t.me/bot',
+        referralLink: 'https://t.me/bot?start=ref_7',
+        device: 'android',
+        devices: const ['android', 'linux'],
+        registeredAt: DateTime.utc(2026, 1, 2, 3, 4, 5),
+        usedTrial: true,
+        trialAvailable: false,
+        hasActiveSubscription: true,
+        activeUntil: DateTime.utc(2026, 12, 31),
+      );
+
+      final restored = Customer.fromJson(customer.toJson());
+      expect(restored.id, customer.id);
+      expect(restored.fullName, customer.fullName);
+      expect(restored.telegramId, customer.telegramId);
+      expect(restored.telegramUsername, customer.telegramUsername);
+      expect(restored.vkId, customer.vkId);
+      expect(restored.botLink, customer.botLink);
+      expect(restored.referralLink, customer.referralLink);
+      expect(restored.devices, customer.devices);
+      expect(restored.registeredAt, customer.registeredAt);
+      expect(restored.usedTrial, customer.usedTrial);
+      expect(restored.hasActiveSubscription, customer.hasActiveSubscription);
+      expect(restored.activeUntil, customer.activeUntil);
+    });
+
+    test('Subscription переживает круг', () {
+      final subscription = Subscription(
+        isActive: true,
+        activeUntil: DateTime.utc(2026, 12, 31),
+        isTrial: true,
+        usedTrial: true,
+        trialAvailable: false,
+      );
+
+      final restored = Subscription.fromJson(subscription.toJson());
+      expect(restored.isActive, subscription.isActive);
+      expect(restored.activeUntil, subscription.activeUntil);
+      expect(restored.isTrial, subscription.isTrial);
+      expect(restored.usedTrial, subscription.usedTrial);
+      expect(restored.trialAvailable, subscription.trialAvailable);
+    });
+
+    test('VpnServer переживает круг', () {
+      const server = VpnServer(
+        id: 2,
+        acontrolId: '12',
+        name: 'RU2',
+        label: 'Россия',
+        title: 'Россия (RU2)',
+        fullTitle: '🇷🇺 Россия (RU2)',
+        flag: '🇷🇺',
+        exitFlag: '🇫🇮',
+        country: 'Россия',
+        countryCode: 'RU',
+        city: 'Москва',
+        location: '🇷🇺 Россия, Москва',
+        routeLabel: '🇷🇺 RU2 → 🇫🇮 FI1',
+        isCascade: true,
+        isDefault: false,
+        isFull: false,
+        isOnline: true,
+        statusLabel: 'Онлайн',
+        statusNote: '',
+        isForRussia: true,
+      );
+
+      final restored = VpnServer.fromJson(server.toJson());
+      expect(restored.id, server.id);
+      expect(restored.acontrolId, server.acontrolId);
+      expect(restored.name, server.name);
+      expect(restored.title, server.title);
+      expect(restored.fullTitle, server.fullTitle);
+      expect(restored.flag, server.flag);
+      expect(restored.exitFlag, server.exitFlag);
+      expect(restored.isCascade, server.isCascade);
+      expect(restored.isDefault, server.isDefault);
+      expect(restored.isOnline, server.isOnline);
+      expect(restored.statusLabel, server.statusLabel);
+      expect(restored.isForRussia, server.isForRussia);
+      expect(restored.displayFlag, server.displayFlag);
+    });
+  });
 }

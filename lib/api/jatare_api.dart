@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -7,6 +8,14 @@ import 'models.dart';
 
 /// Базовый адрес API. Продакшн-бэкенд Jatare.
 const String kApiBaseUrl = 'https://jatare.xyz/api/v1';
+
+/// Таймаут HTTP-запросов к API.
+///
+/// Без него запрос к недоступному серверу висел до таймаута ОС (минуты и
+/// дольше): приложение не могло дойти до экрана и «застревало» на сплэше.
+/// 15 секунд — компромисс: медленная мобильная сеть успевает ответить, а при
+/// полном отсутствии связи пользователь ждёт недолго.
+const Duration kApiTimeout = Duration(seconds: 15);
 
 /// Ошибка API с понятным для пользователя сообщением.
 class ApiException implements Exception {
@@ -27,12 +36,20 @@ class ApiException implements Exception {
 /// Токен устройства передаётся в `Authorization: Bearer`. Токен хранит и
 /// подставляет вызывающая сторона — клиент не знает, где он лежит.
 class JatareApi {
-  JatareApi({http.Client? httpClient, String baseUrl = kApiBaseUrl})
-      : _http = httpClient ?? http.Client(),
-        _baseUrl = baseUrl;
+  JatareApi({
+    http.Client? httpClient,
+    String baseUrl = kApiBaseUrl,
+    Duration timeout = kApiTimeout,
+  })  : _http = httpClient ?? http.Client(),
+        _baseUrl = baseUrl,
+        _timeout = timeout;
 
   final http.Client _http;
   final String _baseUrl;
+
+  /// Сколько ждём ответа сервера. Без этого запрос к недоступному API мог
+  /// висеть до таймаута ОС (минуты), и приложение «застревало» на сплэше.
+  final Duration _timeout;
 
   /// Текущий токен устройства. `null` — не авторизован.
   String? token;
@@ -67,9 +84,11 @@ class JatareApi {
     Map<String, String>? query,
     bool authorized = true,
   }) async {
-    final response = await _http.get(
-      _uri(path, query),
-      headers: authorized ? _headers : _publicHeaders,
+    final response = await _send(
+      () => _http.get(
+        _uri(path, query),
+        headers: authorized ? _headers : _publicHeaders,
+      ),
     );
     return _decode(response);
   }
@@ -79,12 +98,36 @@ class JatareApi {
     Object? body,
     bool authorized = true,
   }) async {
-    final response = await _http.post(
-      _uri(path),
-      headers: authorized ? _headers : _publicHeaders,
-      body: body == null ? null : jsonEncode(body),
+    final response = await _send(
+      () => _http.post(
+        _uri(path),
+        headers: authorized ? _headers : _publicHeaders,
+        body: body == null ? null : jsonEncode(body),
+      ),
     );
     return _decode(response);
+  }
+
+  /// Выполняет запрос с таймаутом, превращая сетевые сбои в [ApiException].
+  ///
+  /// Сетевые ошибки (нет связи, таймаут, обрыв) отдаём без [ApiException.statusCode]:
+  /// вызывающие по нему отличают «сервер ответил отказом» от «сервер недоступен».
+  Future<http.Response> _send(Future<http.Response> Function() request) async {
+    try {
+      return await request().timeout(_timeout);
+    } on TimeoutException {
+      throw ApiException(
+        'Сервер не отвечает. Проверьте подключение к интернету.',
+      );
+    } on http.ClientException {
+      throw ApiException(
+        'Не удалось подключиться к серверу. Проверьте интернет.',
+      );
+    } on SocketException {
+      throw ApiException(
+        'Не удалось подключиться к серверу. Проверьте интернет.',
+      );
+    }
   }
 
   Map<String, String> get _publicHeaders => const {
