@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/autostart.dart';
+import '../state/servers.dart';
 import '../state/session.dart';
 import '../state/tunnel.dart';
 
@@ -58,6 +59,10 @@ class AutoConnect {
       )) {
         return;
       }
+      // Дожидаемся восстановления выбранного сервера и загрузки списка: иначе
+      // `selectedServerProvider` вернёт `null` (пока выбор не прочитан и список
+      // пуст), и подключение уйдёт к рекомендуемому серверу вместо выбранного.
+      await _waitSelectedServer();
       await _container.read(tunnelControllerProvider.notifier).connect();
     } catch (_) {
       // Туннель недоступен или нет подписки — пользователь подключится вручную.
@@ -79,6 +84,31 @@ class AutoConnect {
     final result = await completer.future;
     sub.close();
     return result;
+  }
+
+  /// Ждёт, пока восстановится сохранённый выбор сервера и загрузится список.
+  ///
+  /// Best-effort: если список не удалось загрузить (нет сети и кэша), не
+  /// зависаем — подключаемся с тем, что есть (рекомендуемый сервер).
+  Future<void> _waitSelectedServer() async {
+    // Сохранённый id читается из хранилища асинхронно и при старте ещё `null`.
+    try {
+      await _container.read(selectedServerIdProvider.notifier).restored;
+    } catch (_) {
+      // Хранилище недоступно — выбор не восстановится, подключаемся к
+      // рекомендуемому.
+    }
+    // Список нужен, чтобы сохранённый id разрешился в объект сервера. Держим
+    // подписку: `serversProvider` — autoDispose, без слушателя он уничтожился
+    // бы во время загрузки.
+    final sub = _container.listen(serversProvider, (_, __) {});
+    try {
+      await _container.read(serversProvider.future);
+    } catch (_) {
+      // Список недоступен — `connect()` сам подберёт рекомендуемый.
+    } finally {
+      sub.close();
+    }
   }
 
   /// Ждёт, пока сессия определится (вошёл / не вошёл).

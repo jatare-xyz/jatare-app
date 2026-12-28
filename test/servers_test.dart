@@ -123,6 +123,67 @@ void main() {
 
       expect(container.read(selectedServerIdProvider), isNull);
     });
+
+    test('restored завершается после чтения сохранённого выбора', () async {
+      final storage = _FakeStorage()..stored = 42;
+      final container = ProviderContainer.test(
+        overrides: [
+          serverSelectionStorageProvider.overrideWithValue(storage),
+        ],
+      );
+
+      await container.read(selectedServerIdProvider.notifier).restored;
+
+      expect(container.read(selectedServerIdProvider), 42);
+    });
+
+    test('restored завершается и без сохранённого выбора', () async {
+      final storage = _FakeStorage();
+      final container = ProviderContainer.test(
+        overrides: [
+          serverSelectionStorageProvider.overrideWithValue(storage),
+        ],
+      );
+
+      await container.read(selectedServerIdProvider.notifier).restored;
+
+      expect(container.read(selectedServerIdProvider), isNull);
+    });
+  });
+
+  group('автоподключение — выбор сохранённого сервера', () {
+    test('после восстановления выбора и загрузки списка берётся сохранённый',
+        () async {
+      // Повторяем порядок автоподключения: дождаться восстановления выбранного
+      // id и загрузки списка, и только потом читать `selectedServerProvider`.
+      // Иначе он вернул бы первый (рекомендуемый) сервер.
+      final storage = _FakeStorage()..stored = 2;
+      final cache = _FakeCache();
+      final container = ProviderContainer.test(
+        overrides: [
+          serverSelectionStorageProvider.overrideWithValue(storage),
+          appCacheStorageProvider.overrideWithValue(cache),
+          apiProvider.overrideWithValue(
+            JatareApi(
+              httpClient: MockClient(
+                (_) async => http.Response(
+                  '{"servers":[{"id":1,"name":"RU1-DE1"},{"id":2,"name":"FI1"}]}',
+                  200,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+
+      // Держим подписку: `serversProvider` — autoDispose.
+      final sub = container.listen(serversProvider, (_, __) {});
+      await container.read(selectedServerIdProvider.notifier).restored;
+      await container.read(serversProvider.future);
+
+      expect(container.read(selectedServerProvider)?.name, 'FI1');
+      sub.close();
+    });
   });
 
   group('serversProvider — фолбэк на кэш', () {
