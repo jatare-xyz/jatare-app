@@ -80,7 +80,7 @@ class ServersScreen extends ConsumerWidget {
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
                       'Серверов: ${list.length}. Сначала онлайн, затем оффлайн, '
-                      'затем занятые. Рекомендуемый — первым.',
+                      'затем занятые.',
                       style: TextStyle(color: p.muted, fontSize: 13.5),
                     ),
                   );

@@ -228,6 +228,8 @@ void main() {
         'full_title': '🇷🇺 Россия (RU2)',
         'flag': '🇷🇺',
         'exit_flag': '🇫🇮',
+        'exit_country': 'Финляндия',
+        'config_name': 'RU2FI1',
         'is_cascade': true,
         'is_online': true,
         'is_full': false,
@@ -240,6 +242,8 @@ void main() {
       expect(server.displayFullTitle, '🇷🇺 Россия (RU2)');
       // В списке у каскада показываем флаг страны выхода.
       expect(server.displayFlag, '🇫🇮');
+      // Строка списка: страна выхода и код подключения.
+      expect(server.listTitle, 'Финляндия (RU2FI1)');
     });
 
     test('у прямого сервера флаг в списке — свой', () {

@@ -81,15 +81,28 @@ final selectedServerIdProvider =
 /// показываем рекомендуемый (первый в списке). Явный выбор сохраняется в
 /// защищённом хранилище и восстанавливается при следующем старте.
 class SelectedServerIdController extends Notifier<int?> {
+  Completer<void>? _restored;
+
+  /// Завершается, когда сохранённый выбор прочитан из хранилища.
+  ///
+  /// Нужно автоподключению: до окончания восстановления [state] ещё `null`, и
+  /// подключение ушло бы к рекомендуемому серверу вместо выбранного.
+  Future<void> get restored => _restored?.future ?? Future<void>.value();
+
   @override
   int? build() {
+    _restored = Completer<void>();
     unawaited(_restore());
     return null;
   }
 
   Future<void> _restore() async {
-    final id = await ref.read(serverSelectionStorageProvider).read();
-    if (id != null) state = id;
+    try {
+      final id = await ref.read(serverSelectionStorageProvider).read();
+      if (id != null) state = id;
+    } finally {
+      _restored?.complete();
+    }
   }
 
   /// Запоминает выбор пользователя и сохраняет его между запусками.
