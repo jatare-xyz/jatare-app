@@ -117,6 +117,30 @@ void main() {
       expect(server.displayTitle, 'Германия, Франкфурт');
     });
 
+    test('listTitle: страна выхода и код подключения в скобках', () {
+      const server = VpnServer(
+        id: 1,
+        exitCountry: 'Нидерланды',
+        configName: 'RU4NL1',
+        isCascade: true,
+      );
+      expect(server.listTitle, 'Нидерланды (RU4NL1)');
+    });
+
+    test('listTitle прямого сервера: страна и имя сервера', () {
+      const server = VpnServer(
+        id: 1,
+        exitCountry: 'Финляндия',
+        configName: 'FI1',
+      );
+      expect(server.listTitle, 'Финляндия (FI1)');
+    });
+
+    test('listTitle падает на displayTitle, если новых полей нет', () {
+      const server = VpnServer(id: 1, title: 'Россия (RU2) → Германия (DE1)');
+      expect(server.listTitle, 'Россия (RU2) → Германия (DE1)');
+    });
+
     test('displayFullTitle добавляет флаг к названию', () {
       const server = VpnServer(
         id: 1,

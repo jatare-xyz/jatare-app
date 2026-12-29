@@ -30,7 +30,8 @@ void main() {
     );
     await cache.writeServers([
       const VpnServer(id: 1, name: 'DE1', flag: '🇩🇪', isDefault: true),
-      const VpnServer(id: 2, name: 'RU2', isCascade: true, exitFlag: '🇫🇮'),
+      const VpnServer(id: 2, name: 'RU2', isCascade: true, exitFlag: '🇫🇮',
+          exitCountry: 'Финляндия', configName: 'RU2FI1'),
     ]);
     await cache.writeSubscription(
       Subscription(
@@ -47,6 +48,8 @@ void main() {
     expect(data.servers.map((s) => s.name), ['DE1', 'RU2']);
     expect(data.servers[1].isCascade, isTrue);
     expect(data.servers[1].exitFlag, '🇫🇮');
+    expect(data.servers[1].exitCountry, 'Финляндия');
+    expect(data.servers[1].configName, 'RU2FI1');
     expect(data.subscription?.isActive, isTrue);
     expect(data.subscription?.activeUntil, DateTime.utc(2026, 12, 31));
   });

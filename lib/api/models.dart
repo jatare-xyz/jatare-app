@@ -290,6 +290,8 @@ class VpnServer {
     this.exitFlag = '',
     this.country = '',
     this.countryCode = '',
+    this.exitCountry = '',
+    this.configName = '',
     this.city = '',
     this.location = '',
     this.routeLabel = '',
@@ -324,6 +326,15 @@ class VpnServer {
 
   final String country;
   final String countryCode;
+
+  /// Название страны выхода по-русски («Нидерланды»). Для прямого сервера
+  /// совпадает со страной самого сервера. Пусто у старого бэкенда.
+  final String exitCountry;
+
+  /// Код подключения: имя сервера («DE1») или каскад «RU4NL1» (вход + выход).
+  /// Используется в названии строки списка.
+  final String configName;
+
   final String city;
   final String location;
   final String routeLabel;
@@ -346,6 +357,8 @@ class VpnServer {
         exitFlag: json['exit_flag'] as String? ?? '',
         country: json['country'] as String? ?? '',
         countryCode: json['country_code'] as String? ?? '',
+        exitCountry: json['exit_country'] as String? ?? '',
+        configName: json['config_name'] as String? ?? '',
         city: json['city'] as String? ?? '',
         location: json['location'] as String? ?? '',
         routeLabel: json['route_label'] as String? ?? '',
@@ -370,6 +383,8 @@ class VpnServer {
         'exit_flag': exitFlag,
         'country': country,
         'country_code': countryCode,
+        'exit_country': exitCountry,
+        'config_name': configName,
         'city': city,
         'location': location,
         'route_label': routeLabel,
@@ -389,6 +404,18 @@ class VpnServer {
     if (name.trim().isNotEmpty) return name.trim();
     final parts = [country, city].where((s) => s.trim().isNotEmpty).toList();
     return parts.isEmpty ? 'Сервер $id' : parts.join(', ');
+  }
+
+  /// Название для строки списка серверов: страна выхода и код подключения
+  /// в скобках — «Нидерланды (RU4NL1)». Так у каскада видно и куда уходит
+  /// трафик, и по какому маршруту, без громоздкой цепочки «Россия (RU4) →
+  /// Нидерланды (NL1)». Для старого бэкенда без новых полей — [displayTitle].
+  String get listTitle {
+    final exit = exitCountry.trim();
+    final code = configName.trim();
+    if (exit.isNotEmpty && code.isNotEmpty) return '$exit ($code)';
+    if (code.isNotEmpty) return code;
+    return displayTitle;
   }
 
   /// Название с флагом: для подписи активного подключения.
