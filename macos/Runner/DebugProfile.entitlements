@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App Sandbox ВЫКЛЮЧЕН намеренно. Приложение распространяется вне
+	     App Store и управляет туннелем через привилегированный launchd-демон:
+	     запускает установку helper'а через `osascript … with administrator
+	     privileges`, подключается к Unix-сокету /var/run/jatare/tunnel.sock и
+	     общается с системой. App Sandbox это запрещает, а для распространения
+	     вне стора он не требуется. -->
+	<key>com.apple.security.app-sandbox</key>
+	<false/>
+	<!-- JIT нужен движку Flutter в debug/profile. -->
+	<key>com.apple.security.cs.allow-jit</key>
+	<true/>
+	<!-- Исходящие сетевые соединения (API Jatare, серверы VPN). -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.network.server</key>
+	<true/>
+</dict>
+</plist>

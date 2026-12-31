@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../api/models.dart';
 import 'awg_config.dart';
 import 'linux_helper_backend.dart';
+import 'macos_helper_backend.dart';
 import 'method_channel_backend.dart';
 import 'split_tunnel.dart';
 import 'tunnel_backend.dart';
@@ -24,6 +25,7 @@ export 'split_tunnel.dart'
 ///  - Android — `MethodChannelBackend` (Kotlin `VpnService` + `amneziawg-go`);
 ///  - Linux — `LinuxHelperBackend` (привилегированный helper через `pkexec`/сокет);
 ///  - Windows — `WindowsHelperBackend` (служба + Unix-сокет);
+///  - macOS — `MacosHelperBackend` (launchd-демон + Unix-сокет);
 ///  - остальные платформы — заглушка, методы бросают [UnsupportedError].
 ///
 /// Общая логика (резолв адреса узла, сборка UAPI-строки) живёт здесь, бэкенды
@@ -38,13 +40,17 @@ class JatareTunnel {
     if (Platform.isAndroid) return MethodChannelBackend();
     if (Platform.isLinux) return LinuxHelperBackend();
     if (Platform.isWindows) return WindowsHelperBackend();
+    if (Platform.isMacOS) return MacosHelperBackend();
     return _UnsupportedBackend();
   }
 
   /// Поддерживается ли нативный туннель на текущей платформе.
   static bool get isSupported {
     if (kIsWeb) return false;
-    return Platform.isAndroid || Platform.isLinux || Platform.isWindows;
+    return Platform.isAndroid ||
+        Platform.isLinux ||
+        Platform.isWindows ||
+        Platform.isMacOS;
   }
 
   /// Поддерживается ли раздельное туннелирование на текущей платформе.

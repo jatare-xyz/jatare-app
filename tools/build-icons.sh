@@ -98,4 +98,17 @@ else
   echo "  (пропущено: нужен ImageMagick для .ico)"
 fi
 
+echo "== иконка приложения для macOS =="
+MACOS_RES="$ROOT/macos/Runner/Assets.xcassets/AppIcon.appiconset"
+if command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
+  mkdir -p "$MACOS_RES"
+  # Размеры под слоты macOS (как в шаблоне Flutter: app_icon_<px>.png).
+  for size in 16 32 64 128 256 512 1024; do
+    render "$BRAND/app_icon.svg" "$size" "$MACOS_RES/app_icon_$size.png"
+  done
+  echo "  macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_*.png"
+else
+  echo "  (пропущено: нужен ImageMagick)"
+fi
+
 echo "== готово =="

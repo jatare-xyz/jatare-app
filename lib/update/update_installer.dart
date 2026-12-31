@@ -6,7 +6,7 @@
 ///    нативный плагин);
 ///  * Windows — скачиваем MSI и запускаем его (`msiexec /i`), установщик сам
 ///    обновит приложение;
-///  * Linux — единого файла нет: открываем страницу скачивания в браузере,
+///  * Linux/macOS — единого файла нет: открываем страницу скачивания в браузере,
 ///    пользователь сам выбирает формат и способ установки.
 library;
 
@@ -50,8 +50,9 @@ class HttpUpdateInstaller implements UpdateInstaller {
     String url, {
     void Function(double?)? onProgress,
   }) async {
-    // Linux: файл не качаем — открываем страницу скачивания (см. `install`).
-    if (Platform.isLinux) {
+    // Linux/macOS: файл не качаем — открываем страницу скачивания (см.
+    // `install`).
+    if (Platform.isLinux || Platform.isMacOS) {
       return null;
     }
 

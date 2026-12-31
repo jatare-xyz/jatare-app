@@ -7,7 +7,8 @@
 #             (делегируется в tools/build-linux.sh, по умолчанию в контейнере);
 #   android — APK (flutter build apk --release);
 #   windows — установщик MSI (flutter build windows + WiX Toolset v3;
-#             только на Windows).
+#             только на Windows);
+#   macos   — .dmg (flutter build macos + ad-hoc подпись; только на macOS).
 #
 # Всё складывается в общий каталог dist/<версия>/ вместе с контрольными суммами
 # (.sha256). Версия и build-number задаются один раз и используются всеми
@@ -19,6 +20,7 @@
 #   tools/build-all.sh --version 0.2.0 --platforms android
 #   tools/build-all.sh --version 0.2.0 --platforms linux --formats deb,rpm
 #   tools/build-all.sh --version 0.2.0 --platforms windows
+#   tools/build-all.sh --version 0.2.0 --platforms macos
 #   tools/build-all.sh --version 0.2.0 --linux-native     # Linux без docker
 #   tools/build-all.sh --version 0.2.0 --check            # перед сборкой analyze+test
 #
@@ -48,7 +50,7 @@ ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-/mnt/Storage/Android/Sdk}"
 GRADLE_USER_HOME="${GRADLE_USER_HOME:-/mnt/Storage/toolchain/gradle}"
 JAVA_HOME="${JAVA_HOME:-/mnt/Storage/toolchain/jdk/jdk-21.0.13.1+2}"
 
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -93,8 +95,8 @@ BUILD="${BUILD:-1}"
 # Проверяем список платформ заранее, чтобы не собирать половину впустую.
 for p in ${PLATFORMS//,/ }; do
   case "$p" in
-    linux|android|windows) ;;
-    *) die "неизвестная платформа: $p (доступны: linux, android, windows)" ;;
+    linux|android|windows|macos) ;;
+    *) die "неизвестная платформа: $p (доступны: linux, android, windows, macos)" ;;
   esac
 done
 
@@ -182,12 +184,33 @@ build_windows() {
   log "$(basename "$out")"
 }
 
+# --- macOS ------------------------------------------------------------------
+
+build_macos() {
+  echo "== macOS: .dmg (flutter build macos + ad-hoc подпись) =="
+  # Сборка под macOS возможна только на macOS (нужен Xcode).
+  case "$(uname -s)" in
+    Darwin) ;;
+    *) die "сборка macOS возможна только на macOS (нужен Xcode)" ;;
+  esac
+
+  local args=(--version "$VERSION" --build "$BUILD")
+  export FLUTTER_DIR
+
+  bash "$HERE/build-macos.sh" "${args[@]}"
+
+  local out="$DIST/jatare-${VERSION}-${BUILD}-macos-universal.dmg"
+  [ -f "$out" ] || die "образ macOS не найден: $out"
+  log "$(basename "$out")"
+}
+
 # --- Сборка -----------------------------------------------------------------
 
 [ "$DO_CHECK" = 1 ] && run_check
 want linux   && build_linux
 want android && build_android
 want windows && build_windows
+want macos   && build_macos
 
 echo
 echo "== готово: $DIST =="

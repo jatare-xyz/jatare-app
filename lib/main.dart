@@ -91,7 +91,9 @@ void _startHiddenInTray(DesktopIntegration? integration) {
 /// как раньше: закрытие окна завершает процесс.
 Future<DesktopIntegration?> _initDesktop(ProviderContainer container) async {
   if (kIsWeb) return null;
-  if (!(Platform.isLinux || Platform.isWindows)) return null;
+  if (!(Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
+    return null;
+  }
 
   // Трей поднимаем только если в системе есть куда его показать.
   final trayAvailable = await statusNotifierHostAvailable();

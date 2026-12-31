@@ -165,4 +165,69 @@ void main() {
       expect(await manager.setEnabled(true), isFalse);
     });
   });
+
+  group('macosAutostartPlist', () {
+    test('содержит путь, аргумент автозапуска и RunAtLoad', () {
+      final plist = macosAutostartPlist(executable: '/Applications/Jatare.app');
+      expect(plist, contains('<string>/Applications/Jatare.app</string>'));
+      expect(plist, contains('<string>$autostartArgument</string>'));
+      expect(plist, contains('<key>RunAtLoad</key>'));
+      expect(plist, contains('<string>$macosAutostartLabel</string>'));
+    });
+  });
+
+  group('MacosAutostart', () {
+    test('по умолчанию выключен (plist нет)', () async {
+      final dir = Directory.systemTemp.createTempSync('jatare-mac-auto-test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      final manager = MacosAutostart(
+        executablePath: '/Applications/Jatare.app',
+        environment: {'HOME': dir.path, 'UID': '501'},
+        runner: _FakeReg().run,
+      );
+
+      expect(await manager.isEnabled(), isFalse);
+      expect(manager.plistPath, '${dir.path}/Library/LaunchAgents/$macosAutostartLabel.plist');
+    });
+
+    test('включение пишет plist и грузит агент', () async {
+      final dir = Directory.systemTemp.createTempSync('jatare-mac-auto-test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final launchctl = _FakeReg();
+
+      final manager = MacosAutostart(
+        executablePath: '/Applications/Jatare.app',
+        environment: {'HOME': dir.path, 'UID': '501'},
+        runner: launchctl.run,
+      );
+
+      expect(await manager.setEnabled(true), isTrue);
+      expect(File(manager.plistPath).existsSync(), isTrue);
+      expect(
+        File(manager.plistPath).readAsStringSync(),
+        contains('/Applications/Jatare.app'),
+      );
+      // Последний вызов — bootstrap в домен gui/501.
+      final bootstrap = launchctl.calls.last;
+      expect(bootstrap, contains('bootstrap'));
+      expect(bootstrap, contains('gui/501'));
+    });
+
+    test('выключение удаляет plist', () async {
+      final dir = Directory.systemTemp.createTempSync('jatare-mac-auto-test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final launchctl = _FakeReg();
+
+      final manager = MacosAutostart(
+        executablePath: '/Applications/Jatare.app',
+        environment: {'HOME': dir.path, 'UID': '501'},
+        runner: launchctl.run,
+      );
+
+      await manager.setEnabled(true);
+      expect(await manager.setEnabled(false), isTrue);
+      expect(File(manager.plistPath).existsSync(), isFalse);
+    });
+  });
 }

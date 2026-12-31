@@ -219,7 +219,8 @@ bool get updateSupported {
   if (kIsWeb) return false;
   return defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.windows ||
-      defaultTargetPlatform == TargetPlatform.linux;
+      defaultTargetPlatform == TargetPlatform.linux ||
+      defaultTargetPlatform == TargetPlatform.macOS;
 }
 
 /// Дополняет адрес страницы скачивания якорем на раздел нужной ОС.
@@ -234,6 +235,7 @@ String downloadPageUrl(String url, {TargetPlatform? platform}) {
     TargetPlatform.android => 'android',
     TargetPlatform.windows => 'windows',
     TargetPlatform.linux => 'linux',
+    TargetPlatform.macOS => 'macos',
     _ => '',
   };
   if (anchor.isEmpty) return url;

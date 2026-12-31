@@ -1,8 +1,8 @@
 # Jatare — мобильное приложение
 
 VPN-клиент сервиса [jatare.xyz](https://jatare.xyz) на протоколе
-**AmneziaWG 3.1**. Работает на Android, Linux (десктоп) и Windows; остальные
-платформы — позже.
+**AmneziaWG 3.1**. Работает на Android, Linux (десктоп), Windows и macOS;
+остальные платформы — позже.
 
 Приложение повторяет фирменный стиль сайта: чернильный `#17171C`, коралловый
 акцент `#FF5A36`, тёплая бумага `#F7F5F2`, шрифты Inter и Inter Display,
@@ -16,20 +16,22 @@ VPN-клиент сервиса [jatare.xyz](https://jatare.xyz) на прото
   сервер первым.
 - **Подключение.** Нативное ядро `amneziawg-go`: на Android — через
   `VpnService`, на Linux — через постоянный привилегированный helper-демон
-  (systemd-сервис), на Windows — через службу `jatare-helper` (Wintun).
+  (systemd-сервис), на Windows — через службу `jatare-helper` (Wintun),
+  на macOS — через launchd-демон `xyz.jatare.helper` (utun).
   Статистика трафика и рукопожатия.
-- **Трей (Linux/Windows).** Значок в трее показывает состояние и меняется на
-  лету; меню — «Показать окно», «Подключить»/«Отключить», «Выход». Закрытие
-  окна сворачивает приложение в трей, а туннель продолжает работать (его держит
-  служба/демон).
+- **Трей (Linux/Windows/macOS).** Значок в трее показывает состояние и
+  меняется на лету; меню — «Показать окно», «Подключить»/«Отключить», «Выход».
+  Закрытие окна сворачивает приложение в трей, а туннель продолжает работать
+  (его держит служба/демон).
 - **Аккаунт.** Профиль, состояние подписки, тарифы, выход.
-- **Автозапуск и автоподключение (Linux/Windows).** В профиле можно включить
-  запуск приложения при входе в систему (свёрнутым в трей) и автоматическое
-  подключение к VPN при запуске. Обе настройки по умолчанию выключены.
+- **Автозапуск и автоподключение (Linux/Windows/macOS).** В профиле можно
+  включить запуск приложения при входе в систему (свёрнутым в трей) и
+  автоматическое подключение к VPN при запуске. Обе настройки по умолчанию
+  выключены.
 - **ОС устройства.** Приложение сообщает свою операционную систему (`android`,
-  `linux`, `windows`) при входе и отдельным запросом — за клиентом хранится
-  список всех ОС, с которых он заходил (видно в админке и в `GET /api/v1/me`
-  → `devices`).
+  `linux`, `windows`, `macos`) при входе и отдельным запросом — за клиентом
+  хранится список всех ОС, с которых он заходил (видно в админке и в
+  `GET /api/v1/me` → `devices`).
 
 ## Архитектура
 
@@ -49,6 +51,9 @@ Flutter (UI, состояние)              lib/
   Windows (Go, служба)                 native/helper-windows/
     служба jatare-helper (Wintun)      адрес/маршруты/DNS под LocalSystem
     сокет %ProgramData%\Jatare\tunnel.sock
+  macOS (Go, launchd-демон)            native/helper-macos/
+    демон xyz.jatare.helper (utun)     адрес/маршруты/DNS под root
+    сокет /var/run/jatare/tunnel.sock  доступ по getpeereid(2)
   │ JNI (Android)
   ▼
 Ядро AmneziaWG (Go)                    native/libwg-go/  (Android)
@@ -57,7 +62,7 @@ Flutter (UI, состояние)              lib/
 
 Стек Flutter: Riverpod (состояние), go_router (навигация),
 flutter_secure_storage (токен), http (API), tray_manager + window_manager
-(трей и сворачивание окна на Linux/Windows), dbus (проверка хоста трея на
+(трей и сворачивание окна на Linux/Windows/macOS), dbus (проверка хоста трея на
 Linux).
 
 Сервер: Django REST Framework, `/api/v1/` в репозитории `jatare`.
@@ -262,6 +267,8 @@ StatusNotifierItem по D-Bus; если хоста нет (GNOME без расш
 - **Windows** — значение `jatare` в ключе реестра
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (то же, что показывает
   «Диспетчер задач → Автозагрузка»); права администратора не нужны.
+- **macOS** — LaunchAgent `~/Library/LaunchAgents/xyz.jatare.jatare_app.plist`
+  (`RunAtLoad`); права администратора не нужны.
 
 Система запускает приложение с аргументом `--autostart`: по нему оно понимает,
 что окно сразу показывать не нужно. Логика — `lib/app/autostart.dart` и
@@ -309,6 +316,52 @@ tools/build-windows-installer.sh --version 0.6.0   # собрать MSI-уста
 «Access is denied» — переустановите MSI. Служба должна запускаться сразу при
 установке (`ServiceControl Start="install"`), а её ImagePath обязан включать
 аргумент `service`.
+
+### macOS
+
+На macOS TUN-устройство (utun) и настройка маршрутов/DNS требуют прав root,
+поэтому туннель вынесен в отдельный привилегированный helper
+(`native/helper-macos`). Основной режим — **launchd-демон** `xyz.jatare.helper`
+(root, автозапуск), который живёт постоянно и слушает Unix-сокет
+`/var/run/jatare/tunnel.sock`. Приложение (GUI) подключается к сокету от имени
+обычного пользователя — **пароль не спрашивается**.
+
+Демон устанавливается один раз: при первом подключении, если сокета нет,
+приложение повышает права через `osascript … with administrator privileges` и
+запускает `jatare-helper install-helper --uid <uid>`. Helper копируется в
+`/Library/PrivilegedHelperTools/xyz.jatare.helper`, plist — в
+`/Library/LaunchDaemons/`. Так закрытие окна **не** роняет туннель — демон
+продолжает его держать, а приложение сворачивается в трей. «Выход» в трее
+опускает туннель и завершает GUI.
+
+Ядро — то же `amneziawg-go`, что на Android/Linux/Windows, поэтому все
+параметры обфускации AmneziaWG 3.1 работают как есть. Петля трафика к серверу
+исключается пиновым host-маршрутом к IP сервера через физический шлюз
+(`route add -host <ip> <gateway>`) — аналог `fwmark` на Linux и
+`BindSocketToInterface` на Windows.
+
+```bash
+tools/build-helper-macos.sh          # собрать helper (нужен Go 1.25+; кросс-компиляция с Linux тоже работает)
+flutter build macos --release        # собрать приложение (только на macOS)
+tools/build-macos.sh --version 0.9.0 # .dmg с ad-hoc подписью (только на macOS)
+```
+
+**Ad-hoc подпись (без Developer ID).** `.dmg` собирается и подписывается
+ad-hoc (`codesign -s -`) — сертификат Apple Developer не нужен. На Apple Silicon
+ad-hoc подпись обязательна (неподписанный бинарник не запускается), на Intel —
+желательна. Обратная сторона: Gatekeeper покажет предупреждение при первом
+запуске. Его снимают вручную — «Правый клик → Открыть» либо
+
+```bash
+xattr -dr com.apple.quarantine /Applications/jatare_app.app
+```
+
+Это описано на странице скачивания на сайте. Если позже появится Developer ID,
+вся обвязка добавляется поверх без переделок (меняется сертификат в `codesign`
+и добавляется шаг нотаризации).
+
+Трей — строка меню (`NSStatusItem`, через `tray_manager`). Автозапуск —
+LaunchAgent `~/Library/LaunchAgents/xyz.jatare.jatare_app.plist` (`RunAtLoad`).
 
 ### Иконки и сплэш
 

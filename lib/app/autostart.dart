@@ -1,4 +1,4 @@
-/// Автозапуск приложения при входе в систему (Linux и Windows).
+/// Автозапуск приложения при входе в систему (Linux, Windows и macOS).
 ///
 /// Включение и выключение автозапуска — операция уровня ОС:
 ///
@@ -7,8 +7,10 @@
 ///  * **Windows** — значение в ключе реестра
 ///    `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (то же, что пишет
 ///    «Параметры → Приложения → Автозагрузка»).
+///  * **macOS** — LaunchAgent `~/Library/LaunchAgents/xyz.jatare.jatare_app.plist`
+///    (`RunAtLoad`), который launchd запускает при входе пользователя.
 ///
-/// В обоих случаях приложение запускается с аргументом [autostartArgument]
+/// Во всех случаях приложение запускается с аргументом [autostartArgument]
 /// (`--autostart`): окно не показывается сразу (работаем в трее), а туннель
 /// поднимается, если включено автоподключение (см. `main.dart`).
 ///
@@ -36,7 +38,8 @@ bool launchedAutomatically(List<String> arguments) =>
 
 /// Поддерживаются ли настройки запуска (автозапуск и автоподключение) на
 /// текущей платформе.
-bool get launchSettingsSupported => Platform.isLinux || Platform.isWindows;
+bool get launchSettingsSupported =>
+    Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
 /// Запускает внешнюю команду. Вынесено отдельно, чтобы подменять в тестах.
 typedef ProcessRunner = Future<ProcessResult> Function(
@@ -58,11 +61,12 @@ abstract class AutostartManager {
 
 /// Менеджер автозапуска для текущей платформы.
 ///
-/// На неподдерживаемых платформах (Android, iOS, macOS, web) возвращает
-/// заглушку: в профиле блок «Запуск» просто не показывается.
+/// На неподдерживаемых платформах (Android, iOS, web) возвращает заглушку: в
+/// профиле блок «Запуск» просто не показывается.
 AutostartManager createAutostartManager() {
   if (Platform.isLinux) return LinuxAutostart();
   if (Platform.isWindows) return WindowsAutostart();
+  if (Platform.isMacOS) return MacosAutostart();
   return const UnsupportedAutostart();
 }
 
@@ -240,3 +244,119 @@ List<String> windowsAutostartAddArgs({required String executable}) => [
       '"$executable" $autostartArgument',
       '/f',
     ];
+
+// --- macOS: LaunchAgent -----------------------------------------------------
+
+/// Идентификатор LaunchAgent автозапуска (Label и имя файла).
+const String macosAutostartLabel = 'xyz.jatare.jatare_app';
+
+/// Автозапуск через LaunchAgent (`~/Library/LaunchAgents/*.plist`). launchd
+/// запускает приложение при входе пользователя — права администратора не нужны.
+class MacosAutostart implements AutostartManager {
+  MacosAutostart({
+    String? executablePath,
+    Map<String, String>? environment,
+    ProcessRunner? runner,
+  })  : _executable = executablePath ?? Platform.resolvedExecutable,
+        _environment = environment ?? Platform.environment,
+        _run = runner ?? Process.run;
+
+  final String _executable;
+  final Map<String, String> _environment;
+  final ProcessRunner _run;
+
+  @override
+  bool get supported => true;
+
+  /// Путь plist: `~/Library/LaunchAgents/<label>.plist`.
+  String get plistPath {
+    final home = (_environment['HOME'] ?? '').trim();
+    return '$home/Library/LaunchAgents/$macosAutostartLabel.plist';
+  }
+
+  @override
+  Future<bool> isEnabled() async {
+    try {
+      return File(plistPath).existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> setEnabled(bool enabled) async {
+    final file = File(plistPath);
+    try {
+      if (!enabled) {
+        // Выгружаем агент и удаляем plist.
+        await _launchctl(['bootout', 'gui/${await _uid()}/$macosAutostartLabel']);
+        if (file.existsSync()) await file.delete();
+        return true;
+      }
+      await file.parent.create(recursive: true);
+      await file.writeAsString(macosAutostartPlist(executable: _executable));
+      // Перезагружаем агент, чтобы автозапуск заработал сразу.
+      final uid = await _uid();
+      await _launchctl(['bootout', 'gui/$uid/$macosAutostartLabel']);
+      final result = await _launchctl(['bootstrap', 'gui/$uid', plistPath]);
+      return result;
+    } catch (_) {
+      // Каталог недоступен на запись и т. п. — автозапуск не включится.
+      return false;
+    }
+  }
+
+  /// UID текущего пользователя (для домена `gui/<uid>` в launchctl).
+  ///
+  /// Сначала — переменная окружения `UID` (если задана); иначе `id -u`.
+  Future<String> _uid() async {
+    final fromEnv = (_environment['UID'] ?? '').trim();
+    if (fromEnv.isNotEmpty) return fromEnv;
+    try {
+      final result = await _run('id', ['-u']);
+      if (result.exitCode == 0) {
+        final uid = (result.stdout as String).trim();
+        if (uid.isNotEmpty) return uid;
+      }
+    } catch (_) {
+      // Ниже — запасное значение.
+    }
+    return '0';
+  }
+
+  /// Запускает `launchctl`. Ошибку не бросает — возвращает `false`.
+  Future<bool> _launchctl(List<String> args) async {
+    try {
+      final result = await _run('/bin/launchctl', args);
+      return result.exitCode == 0;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/// Содержимое LaunchAgent-plist для автозапуска. Чистая функция (тесты).
+String macosAutostartPlist({
+  required String executable,
+  String label = macosAutostartLabel,
+  String name = autostartDisplayName,
+}) {
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'
+      '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+      '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+      '<plist version="1.0">\n'
+      '<dict>\n'
+      '    <key>Label</key>\n'
+      '    <string>$label</string>\n'
+      '    <key>ProgramArguments</key>\n'
+      '    <array>\n'
+      '        <string>$executable</string>\n'
+      '        <string>$autostartArgument</string>\n'
+      '    </array>\n'
+      '    <key>RunAtLoad</key>\n'
+      '    <true/>\n'
+      '    <key>ProcessType</key>\n'
+      '    <string>Interactive</string>\n'
+      '</dict>\n'
+      '</plist>\n';
+}
